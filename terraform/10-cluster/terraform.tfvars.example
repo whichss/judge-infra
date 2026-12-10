@@ -1,0 +1,11 @@
+# 이 파일을 terraform.tfvars 로 복사한 뒤 값을 채운다. terraform.tfvars 는 .gitignore 대상이라 커밋되지 않는다.
+api_key           = "여기에_API_KEY"
+secret_key        = "여기에_SECRET_KEY"
+name_prefix       = "여기에_학번"
+shared_network_id = "여기에_Shared_Network_ID"
+
+# 필요할 때만 바꾼다
+# worker_size         = 1     # A안: 개발 1, 부하 테스트·S1 때 2
+# control_nodes_size  = 1
+# node_root_disk_gb   = 40    # 스토리지 한도에 걸리면 20
+# ssh_public_key_path = "~/.ssh/id_ed25519.pub"

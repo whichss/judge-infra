@@ -1,0 +1,14 @@
+#cloud-config
+# 역할: ${role}
+ssh_pwauth: false
+ssh_authorized_keys:
+  - ${ssh_public_key}
+package_update: true
+packages:
+  - curl
+  - jq
+write_files:
+  - path: /etc/dku-lab-role
+    permissions: '0644'
+    content: |
+      ${role}

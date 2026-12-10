@@ -1,0 +1,24 @@
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+terraform.tfvars
+!*.tfvars.example
+.terraform.lock.hcl.bak
+
+# 시크릿·접속 정보
+.env
+*.pem
+*.key
+id_ed25519*
+*.ovpn
+kubeconfig*
+.kube/
+
+# 로컬 산출물
+verify-out/
+__pycache__/
+.venv/
+.DS_Store
