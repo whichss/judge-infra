@@ -1,37 +1,71 @@
-# judge-infra · 온라인 코딩 테스트 채점 서버
+# 온라인 코딩 테스트 채점 서버 (judge-infra)
 
-단국대학교 인프라 설계 및 구축 최종 과제. Solid Cloud(Apache CloudStack) 위에 Terraform으로 Kubernetes 클러스터(CKS)를 만들고, 코드 제출을 큐로 받아 go-judge 샌드박스에서 채점하는 서버를 올린다.
+단국대학교 인프라 설계 및 구축 최종 과제. Solid Cloud(Apache CloudStack) 위에 Terraform으로 Kubernetes 클러스터(CKS)를 만들고, 코드 제출을 큐로 받아 go-judge 샌드박스에서 채점한다.
 
-- 1순위: 성능·확장 (마감 직전 제출 몰림을 큐와 자동 확장으로 버틴다)
-- 2순위: 비용 효율 (안 쓸 때 채점 파드를 줄이고, vCPU당 채점 수를 높인다)
+- 1순위: 성능·확장. 마감 직전 몰림에도 제출을 잃지 않고 정해진 시간 안에 채점한다.
+- 2순위: 비용 효율. 안 쓸 때 채점 파드를 줄이고, 같은 vCPU로 더 많이 채점한다.
 
-## 구조
+## 구성도
+
+```mermaid
+flowchart LR
+  U[응시자 / k6] -- VPN · NodePort --> API[judge-api<br/>FastAPI · HPA]
+  API -- 결과 캐시 조회 --> V[(Valkey<br/>Stream + 캐시)]
+  API -- 제출 저장 QUEUED --> DB[(PostgreSQL<br/>CloudNativePG)]
+  API -- 작업 넣기 --> V
+  W[judge-worker<br/>KEDA로 확장] -- pull · XACK --> V
+  W -- localhost:5050 --> GJ[go-judge 사이드카<br/>샌드박스]
+  W -- 판정 저장 --> DB
+  P[Prometheus · Grafana] -. 지표 수집 .-> API
+  P -.-> W
+```
+
+자원은 학생 기본 한도(6 vCPU · 12GiB)에 맞춘 **A안**: Medium 3대(control 1 + worker 2). 한도 증설이 승인되면 C+안으로 넓힌다.
+
+## 주요 수치
+
+| 지표 | 목표 | 실측 | 근거 |
+|---|---|---|---|
+| 접수 가용성 | 99.9% | (측정 전) | `docs/REPORT.md` 4장 |
+| 접수 API p95 | 200ms 이하 | (측정 전) | `tests/results/` |
+| 채점 완료 p95 | 평균 부하 10초 · 피크 30초 | (측정 전) | `tests/results/` |
+| 제출 유실 | 0건 (S1 중에도) | (측정 전) | `scenarios/S1/` |
+| S1 중단 시간 | 60초 이내 | (측정 전) | `scenarios/S1/` |
+| DB RPO · RTO | 5분 · 15분 | (측정 전) | `docs/REPORT.md` 4장 |
+
+수치는 실측값만 적는다.
+
+## 실행 방법
+
+준비: VPN 연결, Terraform 1.x, gitleaks, SSH 키(`~/.ssh/id_ed25519`).
+
+```bash
+./scripts/install-hooks.sh                            # 커밋 전 시크릿 검사
+cd terraform/10-cluster
+cp terraform.tfvars.example terraform.tfvars          # 값을 채운다. 커밋되지 않는다
+terraform init && terraform plan && terraform apply   # 클러스터 생성 (약 3~4분)
+```
+
+이후 순서(컨트롤 노드 접속, 플랫폼 설치, 앱 배포, 부하 테스트, 정리)는 `docs/runbook.md`.
+
+## 저장소 구성
 
 | 경로 | 내용 |
 |---|---|
-| `terraform/10-cluster/` | CKS 클러스터와 SSH 키페어. 수업 lab1 `terraform/w11-k8s` 기반 |
-| `terraform/30-loadgen/` | k6 부하 테스트 VM. **한도 증설 후에만 apply** |
-| `platform/` | metrics-server, kube-prometheus-stack, KEDA, CloudNativePG, Valkey 설정값 |
-| `app/` | 접수 API(judge-api)와 채점 워커(judge-worker) |
-| `deploy/` | 앱 Helm 차트, NetworkPolicy |
-| `load/` | k6 스크립트 |
-| `docs/` | 기획, 설계, 검증, 포스트모템, 실행 순서(runbook) |
-| `evidence/`, `results/`, `reports/` | 시나리오 증거, 부하 결과, 정적 분석 결과 |
+| `docs/` | `REPORT.md`, `REPORT.pdf`, 실행 순서 `runbook.md` |
+| `terraform/` | 인프라 코드(`10-cluster`, `30-loadgen`)와 정책 파일(`.tflint.hcl`) |
+| `app/` | 접수 API(judge-api), 채점 워커(judge-worker) |
+| `config/` | 서버 설정: `platform/`(모니터링·KEDA·CloudNativePG·Valkey 값), `deploy/`(앱 Helm 차트, NetworkPolicy) |
+| `tests/` | 부하 테스트: `load/`(k6 스크립트), `results/`(결과) |
+| `scenarios/` | 시나리오별 기록: `S1/`, `S4/`, 포스트모템 양식 |
+| `evidence/` | 캡처(IP·키·계정 정보 가림), 정적 분석 결과 `static-analysis/` |
 | `scripts/` | 점검 스크립트, git 훅 설치 |
-
-## 자원 기준
-
-지금은 학생 기본 한도(6 vCPU · 12GiB)에 맞춘 **A안**: Medium 3대(control 1 + worker 2). k6는 클러스터 안 Job으로 돌린다. 증설이 승인되면 `worker_size`, CloudNativePG `instances`, k6 VM 세 곳만 바꾼다.
-
-## 시작하기
-
-1. `scripts/install-hooks.sh` 로 커밋 전 시크릿 검사 훅을 건다.
-2. `terraform/10-cluster/terraform.tfvars.example` 을 `terraform.tfvars` 로 복사해 값을 채운다. **이 파일은 커밋되지 않는다.**
-3. VPN 연결 후 `terraform -chdir=terraform/10-cluster init && terraform -chdir=terraform/10-cluster apply`
-4. 이후 순서는 `docs/runbook.md`.
+| `ai-log.md` | AI 활용 기록 |
+| `THIRD_PARTY.md` | 서드파티 라이선스 고지 |
 
 ## 규칙
 
 - 클라우드 자원(VM, 클러스터, 볼륨)은 Terraform으로만 만들고 지운다. 콘솔은 확인용이다.
 - `terraform.tfvars`, `*.tfstate`, kubeconfig, `.ovpn`, 개인키는 커밋하지 않는다(`.gitignore`).
+- 캡처에서 IP, 키, 계정 정보는 보이지 않게 가린다.
 - 이미지 태그는 커밋 해시로 고정한다. `latest`를 쓰지 않는다.
