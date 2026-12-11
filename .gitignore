@@ -30,3 +30,6 @@ docs/REPORT.pdf
 docs/report/REPORT.html
 docs/report/pages-preview.png
 docs/REPORT.docx
+
+# 의존성
+node_modules/
