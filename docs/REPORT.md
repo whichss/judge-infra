@@ -1,259 +1,666 @@
-# 온라인 코딩 테스트 채점 서버 최종 보고서
+# 온라인 코딩 테스트 채점 서버
 
-## 1. 기획
+<!-- PDF(docs/REPORT.pdf)는 이 파일로 만든다: node scripts/build-report.js. 두 파일의 내용은 같다. -->
 
-### 서비스
-온라인 코딩 테스트 채점 서버. 코드를 제출하면 격리된 샌드박스에서 컴파일·실행하고 판정(AC · WA · TLE · MLE · RE · CE)을 돌려준다.
+## 1. 문제 정의
 
-### 고객
-응시자(학생)와 출제자(교수·조교). 한 학과 단위 코딩 테스트.
+학과 코딩 테스트는 90분 동안 100명 안팎이 코드를 제출하고, 마감 직전 10분에 제출이 몰린다. 이때 채점 서버가 느려지거나 제출을 잃으면 응시자는 다시 낼 수도 없고, 출제자는 누구의 제출이 사라졌는지 알 수 없다. 본 과제는 이런 시험을 받는 채점 서버를 Solid Cloud 위에 만들고, 몰림과 장애 상황에서도 **접수한 제출을 하나도 잃지 않고 정해진 시간 안에 판정을 돌려주는지** 직접 측정하였다.
 
-### 우선순위
-1. 성능·확장: 마감 직전 몰림에도 제출을 잃지 않고 정해진 시간 안에 채점한다.
-2. 비용 효율: 안 쓸 때 자원을 돌려주고, 같은 vCPU로 더 많이 채점한다.
+서비스는 코드를 받아 격리된 샌드박스에서 컴파일·실행하고 판정(AC · WA · TLE · MLE · RE · CE)을 돌려준다. 고객은 한 학과 단위의 응시자(학생)와 출제자(교수·조교)이며, 접속은 학내망(VPN) 안에서만 한다.
 
-둘이 부딪히면 1순위를 택한다.
+### 우선순위와 트레이드오프
 
-### 규모 가정
+| 순위 | 항목 | 이유 |
+|---|---|---|
+| 1순위 | 성능·확장 | 마감 직전 제출이 평균의 3배로 몰린다. 접수는 즉시, 채점은 정해진 시간 안에 끝나야 한다 |
+| 2순위 | 비용 효율 | 시험은 한 달에 몇 번뿐이다. 시험이 없을 때는 자원을 돌려주고, 같은 vCPU로 더 많이 채점해야 한다 |
+
+둘이 부딪히면 1순위를 택했다. 예를 들어 시험 시간에는 워커를 노드마다 하나씩 미리 띄워 두는데(`worker.keda.min=3`), 비용은 늘지만 노드 하나가 죽어도 채점이 바로 이어진다. 반대로 가용성은 3순위로 두어 DB와 큐는 하나씩만 두었다. 그 대신 5분 백업과 복원 시간을 실측해 SPOF의 영향을 숫자로 남겼다(3장, 7장).
+
+### 규모 가정과 산정 근거
+
 | 항목 | 값 | 근거 |
 |---|---|---|
 | 동시 응시자 | 100명 | 한 분반 또는 학과 시험 |
-| 평균 제출량 | 0.5건/초 | 인당 3분에 1회, 90분 시험 |
+| 평균 제출량 | 0.5건/초 | 응시자당 3분에 1회, 90분 시험 → 100 ÷ 180초 |
 | 피크 제출량 | 1.5건/초 | 마감 직전 10분, 평균의 3배 |
 | 결과 조회 | 최대 100 RPS | 응시자당 1초에 1회 폴링 |
-| 제출 1건 채점 비용 | 약 2 CPU초 (가정) → **실측 0.95 CPU초** | 가정: C++ 컴파일 + 테스트케이스 20개. 실측 문제는 테스트케이스 10개. 실측: 램프 테스트 피크 구간 go-judge CPU ÷ 판정 수(4장) |
-| 필요한 채점 코어 | 3코어 (가정) → 실측 기준 약 1.4코어 | 1.5건/초 × 0.95 CPU초 |
+| 제출 1건 채점 비용 | 가정 2 CPU초 → **실측 0.95 CPU초** | 가정은 C++ 컴파일 + 테스트케이스 20개. 실측은 램프 테스트 피크 구간의 go-judge CPU ÷ 판정 수 |
+| 필요한 채점 코어 | 가정 3코어 → 실측 기준 약 1.4코어 | 1.5건/초 × 0.95 CPU초 |
 
-### 수치 목표 (SLO)
-| SLI | SLO | 측정 |
+### 수치 목표 (SLI · SLO)
+
+| SLI | SLO | 측정 방법 |
 |---|---|---|
-| 접수 가용성 (5xx 아닌 POST /submissions 비율) | 99.9% (30일 에러버짓 43.2분) | PromQL |
-| 접수 API 지연 | p95 200ms 이하 | k6, 히스토그램 |
-| 채점 완료 시간 | 평균 부하 p95 10초, 피크 p95 30초 | judge_e2e_seconds |
-| 제출 유실 | 0건 (S1 중에도) | DB 제출 수 대조 |
-| S1 중단 시간 | 60초 이내 | curl 루프 로그 |
+| 접수 가용성 (5xx가 아닌 POST /submissions 비율) | 99.9% (30일 에러 버짓 43.2분) | k6, PromQL |
+| 접수 API 지연 | p95 200ms 이하 | k6 |
+| 채점 완료 시간 | 평균 부하 p95 10초, 피크 p95 30초 | worker의 `judge_e2e_seconds` |
+| 제출 유실 | 0건 (노드 장애 중에도) | DB 제출 수와 k6 접수 수 대조 |
+| 노드 장애 시 접수 중단 | 60초 이내 | 1초마다 `/readyz` 호출 기록 |
 | DB RPO · RTO | 5분 · 15분 | 백업·복원 실측 |
 
-## 2. 설계
+## 2. 개발 환경
 
-### 구성도 (3계층)
+같은 채점 워커를 세 워커 노드에 나눠 두면, 노드 하나를 꺼도 나머지 두 노드가 계속 채점한다. 그리고 꺼진 노드에 있던 제출이 다른 노드에서 다시 채점되는지 비교할 수 있다.
 
-```mermaid
-flowchart LR
-  subgraph 표현
-    U[응시자 / k6]
-  end
-  subgraph 애플리케이션
-    API[judge-api ×2~6<br/>FastAPI · HPA]
-    W[judge-worker ×1~6<br/>KEDA]
-    GJ[go-judge 사이드카<br/>cgroup v2 샌드박스]
-  end
-  subgraph 데이터
-    V[(Valkey<br/>Stream 큐 · 결과 캐시)]
-    DB[(PostgreSQL 17<br/>CloudNativePG)]
-    B[(백업 PVC<br/>5분 pg_dump)]
-  end
-  U -- NodePort 30080 --> API
-  API -- 1 INSERT QUEUED --> DB
-  API -- 2 XADD id --> V
-  W -- XREADGROUP · XAUTOCLAIM --> V
-  W -- 127.0.0.1:5050 --> GJ
-  W -- 판정 UPDATE 후 XACK --> DB
-  W -- 결과 캐시 SET --> V
-  API -- 조회: 캐시 → DB --> V
-  DB -. CronJob .-> B
-  P[Prometheus · Grafana<br/>컨트롤 노드] -. 지표 .-> API & W & V & DB
-```
+| 구분 | 실제 사용 환경 |
+|---|---|
+| 클라우드 | Solid Cloud(Apache CloudStack) CKS. 학생 한도를 8 vCPU / 16GiB로 증설 받아 전부 사용 |
+| 노드 | Medium(2 vCPU / 4GiB) 4대 = control 1 + worker 3. Debian 11, 커널 5.10, cgroup v2 |
+| 쿠버네티스 | v1.32.5, Calico. 컨테이너 런타임 containerd 1.7.18(워커) |
+| 인프라 코드 | Terraform 1.x, cloudstack provider 0.5.0 (`terraform/10-cluster`) |
+| 애플리케이션 | Python 3.12. judge-api(FastAPI, asyncpg, redis.asyncio), judge-worker(psycopg3, redis, requests) |
+| 샌드박스 | go-judge v1.14.2 + gcc · g++ · python3 (자체 이미지) |
+| 데이터 | PostgreSQL 17.6(CloudNativePG 0.30.0), Valkey 9.0.1 |
+| 확장·관측 | KEDA 2.18.3, metrics-server 3.14.0, kube-prometheus-stack 96.2.0, redis_exporter v1.80.1 |
+| 검증 도구 | k6 1.4.2(클러스터 안 Job), conftest 0.71.1, Trivy 0.77.0, gitleaks |
 
-### 제출 흐름
+`terraform/30-loadgen`(부하 발생용 VM)은 만들어 두었으나 사용하지 않았다. k6를 클러스터 안 Job으로 돌리면 VM을 따로 만들지 않아도 되고, 한도 안에서 워커 노드를 하나 더 쓸 수 있었기 때문이다.
 
-1. `POST /submissions` (클라이언트가 만든 UUID 포함 가능) → 입력 검사(언어 3종, 문제 id, 소스 64KB) → DB에 `QUEUED` 저장 → Valkey Stream에 id만 `XADD` → 202.
-2. 같은 UUID로 다시 보내면 `ON CONFLICT DO NOTHING`으로 한 건만 남는다(멱등). 클라이언트는 실패 시 같은 id로 재시도한다.
-3. 워커가 소비자 그룹으로 한 건씩 받는다 → DB 상태를 `JUDGING`으로 바꾸며 이미 끝난 제출이면 건너뜀(중복 배달 방어) → go-judge로 컴파일·실행 → 판정을 DB에 쓴 **뒤에** `XACK`.
-4. 워커가 도중에 죽으면 메시지는 PEL에 남고, 30초 뒤 다른 워커가 `XAUTOCLAIM`으로 가져간다. Valkey가 접수 직후 죽어 큐에 못 들어간 제출은 sweeper가 DB에서 찾아 다시 넣는다.
-5. 결과 조회는 Valkey 캐시(10분) → 없으면 DB.
+<div class="pb"></div>
 
-### SPOF 표
+## 3. 전체 시스템 구조
 
-| 구성요소 | 개수 | 죽으면 | 대응 (현재) | 남은 위험 |
+![그림 1. 전체 구성. 표현 계층(응시자·운영자), 애플리케이션 계층(judge-api, judge-worker, go-judge), 데이터 계층(Valkey, PostgreSQL, 백업)으로 나뉜다.](../evidence/diagrams/architecture.png)
+
+응시자는 judge-api에 코드를 제출한다. judge-api는 제출을 PostgreSQL에 먼저 저장하고, Valkey Stream에는 제출 id만 넣은 뒤 바로 202를 돌려준다. 채점은 judge-worker가 큐에서 꺼내 같은 파드 안의 go-judge 샌드박스에 맡긴다. 접수(빠름)와 채점(느림)을 큐로 나눈 것이 이 구조의 핵심이다. 그래서 마감 직전에 제출이 몰려도 접수 지연은 20ms대로 유지되고, 채점은 큐 길이를 보고 워커 수를 늘려 따라간다.
+
+모니터링과 운영자(KEDA, CloudNativePG)는 컨트롤 노드에 모았다. 워커 노드가 죽는 실험(S1)을 할 때 관측 도구까지 같이 죽으면 장애 시각을 잴 수 없기 때문이다.
+
+### 요청 처리 흐름
+
+![그림 2. 제출 한 건의 처리 순서. 판정을 DB에 쓴 뒤에만 큐에서 지운다(XACK).](../evidence/diagrams/request-flow.png)
+
+- 제출은 DB가 기준이다. 큐에 넣기 전에 judge-api가 죽어도 제출은 DB에 `QUEUED`로 남고, 워커의 sweeper가 다시 큐에 넣는다.
+- 판정을 DB에 쓴 **뒤에** `XACK` 한다. 채점 도중 워커가 죽으면 메시지는 처리 중 목록(PEL)에 남고, 30초 뒤 다른 워커가 `XAUTOCLAIM`으로 가져간다.
+- 같은 제출이 두 번 채점되지 않도록 `UPDATE … WHERE status IN ('QUEUED','JUDGING')`로 상태를 바꾼다. 이미 `DONE`이면 건너뛴다.
+- 결과 조회는 Valkey 캐시(10분)를 먼저 보고, 없을 때만 DB를 읽는다. 응시자 폴링이 DB로 몰리지 않게 하기 위한 처리다.
+
+### 단일 장애점(SPOF)
+
+| 구성요소 | 개수 | 죽으면 | 현재 대응 | 남은 위험 |
 |---|---|---|---|---|
-| judge-api | 2~6 (노드 분산, PDB) | 남은 파드가 받음 | 노드 장애 시 30초 뒤 축출·재배치(S1 개선) | 엔드포인트 제거까지 약 50초 간 일부 요청 실패 → 클라이언트 멱등 재시도로 흡수 |
+| judge-api | 2~6 (노드 분산, PDB) | 남은 파드가 받음 | 노드 장애 시 30초 뒤 축출·재배치 | 엔드포인트에서 빠질 때까지 약 50초간 일부 요청 실패 → 클라이언트 재시도로 흡수 |
 | judge-worker | 1~6 (KEDA) | 채점 지연 | XAUTOCLAIM 30초, 네이티브 사이드카 | - |
-| Valkey | 1 | 접수는 DB에 남고 채점 정지 | AOF everysec, sweeper 재큐잉 | **SPOF**. 노드 로컬 디스크라 노드가 죽으면 재시작 불가 |
-| PostgreSQL | 1 | 접수·채점 모두 정지 | 5분 백업(다른 노드), 복원 실측 | **SPOF**. 증설 후 `instances: 2`(동기 복제)로 |
-| 컨트롤 노드 | 1 | API 서버 정지(기존 파드는 계속 동작) | CKS 관리 | CKS control 1대 |
-| 모니터링 | 1 | 관측 불가 | 컨트롤 노드에 두어 워커 장애와 분리 | - |
+| Valkey | 1 | 접수는 DB에 남고 채점 정지 | AOF everysec, sweeper 재큐잉 | **SPOF**. 노드 로컬 디스크라 노드가 죽으면 그 노드가 돌아올 때까지 정지 |
+| PostgreSQL | 1 | 접수·채점 모두 정지 | 5분 백업(다른 노드), 복원 실측 31초 | **SPOF**. 한도가 늘면 `instances: 2`(동기 복제) |
+| 컨트롤 노드 | 1 | API 서버 정지(기존 파드는 계속 동작) | CKS가 관리 | CKS control 1대 |
+
+데이터 계층의 SPOF는 한도(8 vCPU) 안에서 없애지 못했다. DB를 둘로 늘리면 채점 워커 자리가 그만큼 줄기 때문이다. 대신 DB와 Valkey를 S1 실험 대상 노드와 다른 노드에 두고, 백업 PVC도 DB와 다른 노드에 두었다(`podAntiAffinity`).
 
 ### 컴포넌트 선택과 버린 대안
 
 | 선택 | 이유 | 버린 대안 |
 |---|---|---|
-| Kubernetes (CKS) | KEDA·HPA로 채점·접수를 따로 늘림, 노드 장애 시 재배치 | VM + systemd: 확장·재배치를 직접 짜야 함 |
-| go-judge | cgroup v2 시간·메모리·프로세스 제한, REST API, MIT | isolate(cgroup v1 중심), Judge0(무겁고 구성요소 많음) |
-| Valkey Stream | 소비자 그룹·PEL·XAUTOCLAIM으로 "적어도 한 번" 처리, 캐시 겸용 | RabbitMQ·Kafka: 한도(8 vCPU)에 비해 무거움 |
-| CloudNativePG | 운영자가 장애조치·복제를 관리, 증설 시 instances만 늘림 | 단일 Postgres StatefulSet |
-| KEDA (redis-streams lag) | CPU가 아니라 "기다리는 제출 수"로 늘림 | HPA(CPU): 채점 시작 전에 이미 늦음 |
-| local-path | CKS에 StorageClass가 없고 새 볼륨은 한도를 씀 | CloudStack CSI: 설치·권한 필요 |
-| 레지스트리 없이 노드 적재 | Docker Hub 로그인 없이 재현 | Docker Hub: 계정·토큰 필요 |
+| Kubernetes(CKS) | KEDA·HPA로 접수와 채점을 따로 늘리고, 노드 장애 시 자동 재배치 | VM + systemd: 확장과 재배치를 직접 짜야 함 |
+| go-judge | cgroup v2로 시간·메모리·프로세스 수 제한, REST API, MIT 라이선스 | isolate(cgroup v1 중심), Judge0(구성요소가 많아 한도에 비해 무거움) |
+| Valkey Stream | 소비자 그룹·PEL·XAUTOCLAIM으로 "적어도 한 번" 처리, 결과 캐시 겸용 | RabbitMQ·Kafka: 8 vCPU 한도에 비해 무거움 |
+| CloudNativePG | 운영자가 장애조치·복제를 관리, 증설 시 instances만 늘림 | Postgres StatefulSet 직접 운영 |
+| KEDA(큐 lag 기준) | CPU가 아니라 "기다리는 제출 수"로 늘림 | HPA(CPU): CPU가 오를 때는 이미 큐가 쌓인 뒤 |
+| local-path 볼륨 | CKS에 StorageClass가 없고, 새 볼륨은 스토리지 한도를 씀 | CloudStack CSI: 설치·권한 필요 |
+| 레지스트리 없이 노드에 이미지 적재 | 외부 계정·토큰 없이 재현 | Docker Hub: 계정·토큰 관리 필요 |
 
-### 자원안
+### 네트워크와 접근 경로 분리
 
-| 안 | 구성 | vCPU / 메모리 | 상태 |
-|---|---|---|---|
-| A안 | control 1 + worker 2 (Medium) | 6 / 12GiB | 처음 계획(학생 기본 한도) |
-| **현재** | control 1 + worker 3 (Medium 2 vCPU / 4GiB) | **8 / 16GiB (한도 전부)** | 한도 증설 후 `worker_size = 3`으로 적용 |
+외부(VPN)에서 들어오는 길은 judge-api의 NodePort 30080 하나다. 운영자는 Grafana(30300)와 Prometheus(30090)로 본다. 클러스터 안에서는 NetworkPolicy로 필요한 경로만 열었다. 앱은 Valkey(6379)·PostgreSQL(5432)·DNS로만 나갈 수 있고, Valkey는 앱·KEDA·exporter·k6에서만 받는다. 채점 워커는 지표 수집(9100) 외에는 들어오는 연결이 없다. 제출된 코드는 go-judge가 만든 별도 네트워크 네임스페이스에서 돌기 때문에 외부와 클러스터 내부 어디에도 연결할 수 없다(9장 S4에서 확인).
 
-배치: 모니터링·KEDA·CNPG 운영자·k6는 컨트롤 노드, 채점·API·데이터는 워커 3대. 볼륨은 새로 만들지 않고 노드 디스크(local-path)를 쓴다.
+## 4. 주요 기능 및 알고리즘 설계
 
-## 3. 구축
+### 멱등 접수
 
-### 저장소와 순서
+클라이언트는 제출마다 UUID를 만들어 같이 보낸다. 서버는 `INSERT … ON CONFLICT (id) DO NOTHING`으로 저장하므로, 같은 제출을 몇 번 다시 보내도 DB에는 한 건만 남는다. 응답을 받지 못한 클라이언트가 안심하고 재시도할 수 있게 하기 위한 처리다. 재시도 간격은 1·2·4·8·16·32초로 늘렸다(합계 약 63초). 처음에는 1초 간격 5회로 두었는데, 노드 장애 감지(약 55초)보다 재시도 시간이 짧아 1건이 접수를 포기했다(9장).
+
+### 적어도 한 번 처리와 중복 방지
+
+| 상황 | 일어나는 일 | 결과 |
+|---|---|---|
+| 채점 중 워커 종료 | 메시지가 PEL에 남음 → 30초 뒤 다른 워커가 XAUTOCLAIM | 다시 채점, `attempts=2` |
+| 큐에 넣기 전 API 종료 | DB에는 `QUEUED`로 남음 → sweeper가 다시 XADD | 다시 채점 |
+| 같은 메시지가 두 번 배달 | `WHERE status IN ('QUEUED','JUDGING')`이 0행 | 바로 XACK, 판정은 한 번 |
+| 3회 넘게 실패 | `SE`(시스템 오류)로 확정 | 무한 재시도 방지 |
+
+예를 들어 워커가 판정을 DB에 쓴 직후, XACK 직전에 죽었다고 하자. 30초 뒤 다른 워커가 메시지를 가져가지만 DB 상태가 이미 `DONE`이라 `UPDATE`가 0행을 돌려주고, 워커는 채점하지 않고 XACK만 한다. 그래서 "적어도 한 번" 배달되어도 판정은 한 번만 기록된다.
+
+### 큐 길이로 늘리는 채점 워커
+
+| 대상 | 기준 | 범위 |
+|---|---|---|
+| judge-worker | KEDA redis-streams: 큐 lag 3건당 파드 1개 | 1~6 (시험 시간에는 최소 3) |
+| judge-api | HPA: CPU 70% | 2~6 |
+
+CPU로 워커를 늘리면 이미 채점이 밀린 뒤에야 반응한다. 큐 lag은 "아직 아무도 꺼내지 않은 제출 수"이므로 채점이 시작되기 전에 늘어난다. 램프 테스트에서 lag이 최대 13건까지 쌓였을 때 워커가 1 → 4로 늘었고, 늘어난 뒤 p95가 다시 내려갔다(7장).
+
+### 노드 장애 대응
+
+쿠버네티스는 노드가 응답하지 않으면 약 55초 뒤 NotReady로 보고, 기본값으로는 그 뒤 300초를 더 기다려 파드를 옮긴다. 시험 중 5분 동안 채점 용량 3분의 1이 사라지는 셈이다. 그래서 API·워커 파드에 `tolerationSeconds: 30`을 주어 NotReady 30초 뒤 다른 노드로 옮기게 했다. 노드 감지 시간(약 55초) 자체는 CKS가 관리하는 컨트롤 플레인 설정이라 바꿀 수 없었다.
+
+### 백업
+
+5분마다 CronJob이 `pg_dump -Fc`로 덤프를 만들어 DB와 다른 노드의 PVC에 12개(1시간)까지 보관한다. 복원은 새 CloudNativePG 클러스터를 만들고 최신 덤프를 `pg_restore` 하는 방식으로, 운영 DB를 건드리지 않고 시험했다.
+
+## 5. 핵심 코드 설명
+
+### DB에 먼저 남기고 큐에는 id만 넣는 접수
+
+```python
+sid = body.id or uuid.uuid4()
+# 1) DB에 먼저 남긴다. 큐에 넣기 전에 죽어도 재큐잉 루프(worker의 sweeper)가 다시 넣는다.
+inserted = await app.state.db.fetchval(
+    "INSERT INTO submissions (id, problem_id, language, source) VALUES ($1,$2,$3,$4) "
+    "ON CONFLICT (id) DO NOTHING RETURNING true",
+    sid, body.problem_id, body.language, body.source,
+)
+if not inserted:  # 같은 id 재시도: 이미 접수됨
+    return {"id": str(sid), "status": "QUEUED", "duplicate": True}
+# 2) 큐에 넣는다. 본문은 DB에 있으므로 id만 싣는다.
+try:
+    await app.state.kv.xadd(STREAM, {"id": str(sid)}, maxlen=STREAM_MAXLEN, approximate=True)
+except redis.RedisError:
+    REJECTED.labels("queue_down_deferred").inc()
+SUBMITTED.labels(body.language).inc()
+return {"id": str(sid), "status": "QUEUED"}
+```
+*app/api/main.py · 107~123 행*
+
+본 코드는 judge-api가 제출을 받는 부분이다. 저장 순서가 DB → 큐인 이유는 둘 중 하나만 성공했을 때를 생각하면 알 수 있다. 큐에만 있고 DB에 없으면 워커가 채점할 원본이 없다. 반대로 DB에만 있으면 sweeper가 나중에 찾아 다시 넣을 수 있다. 그래서 DB 저장이 끝난 순간을 "접수"로 보고 202를 돌려준다.
+
+`RETURNING true`가 비어 있으면 같은 id가 이미 있다는 뜻이다. 이때는 큐에 다시 넣지 않고 `duplicate`만 표시해 돌려준다. 클라이언트 재시도로 같은 제출이 두 번 채점되는 일을 막는다.
+
+### 판정 저장 뒤에만 지우는 워커
+
+```python
+def process(self, msg_id, fields):
+    sid = fields.get("id")
+    row = self.db.execute(
+        "UPDATE submissions SET status='JUDGING', started_at=now(), attempts=attempts+1 "
+        "WHERE id=%s AND status IN ('QUEUED','JUDGING') "
+        "RETURNING problem_id, language, source, attempts, extract(epoch from created_at)",
+        (sid,),
+    ).fetchone()
+    if row is None:  # 이미 판정됨(중복 전달) 또는 없는 id
+        self.kv.xack(STREAM, GROUP, msg_id)
+        return
+    ...
+    except (requests.RequestException, KeyError) as e:
+        # go-judge가 응답하지 않으면 ACK하지 않는다. 다른 워커가 다시 가져간다.
+        return
+    ...
+    done = self.db.execute("UPDATE submissions SET status='DONE', verdict=%s, ... WHERE id=%s ...")
+    self.kv.set(f"result:{sid}", json.dumps(result), ex=CACHE_TTL_S)
+    self.kv.xack(STREAM, GROUP, msg_id)
+```
+*app/worker/worker.py · 154~192 행 (중간 생략)*
+
+`process()`는 상태를 `JUDGING`으로 바꾸는 동시에 시도 횟수를 하나 올린다. `WHERE status IN ('QUEUED','JUDGING')` 조건 때문에 이미 끝난 제출은 0행이 되고, 워커는 채점 없이 XACK만 한다. `JUDGING`을 포함한 이유는, 채점 도중 죽은 워커가 남긴 제출을 다른 워커가 이어받아야 하기 때문이다.
+
+go-judge가 응답하지 않으면 XACK하지 않고 그냥 돌아간다. 그러면 메시지는 PEL에 남고 30초 뒤 `reclaim()`이 회수한다. 판정을 DB에 쓰고, 캐시를 채우고, 마지막에 XACK 한다. 이 순서가 바뀌면 판정이 저장되기 전에 메시지가 지워져 제출을 잃을 수 있다.
+
+### 30초 넘게 끝나지 않은 메시지 회수
+
+```python
+def reclaim(self):
+    _, msgs, _ = self.kv.xautoclaim(STREAM, GROUP, CONSUMER,
+                                    min_idle_time=CLAIM_IDLE_MS, start_id="0-0", count=10)
+    for msg_id, fields in msgs:
+        if fields is None:
+            continue
+        CLAIMED.inc()
+        self.process(msg_id, fields)
+```
+*app/worker/worker.py · 199~206 행*
+
+`XAUTOCLAIM`은 다른 소비자가 가져간 뒤 30초(`CLAIM_IDLE_MS`) 넘게 ACK하지 않은 메시지를 자기 것으로 옮긴다. 회수할 때마다 `judge_reclaimed_total`을 올려 두었기 때문에, 그래프에서 "언제 몇 건이 다시 채점됐는지"를 볼 수 있다. 램프 테스트에서 채점 완료 최대가 41초로 튄 원인도 이 카운터와 DB의 `attempts=2`로 찾았다.
+
+### 노드 장애 시 30초 뒤 다른 노드로
+
+```yaml
+{{- define "judge.tolerations" -}}
+{{- with .Values.nodeFailureToleration }}
+tolerations:
+  - { key: node.kubernetes.io/unreachable, operator: Exists, effect: NoExecute, tolerationSeconds: {{ . }} }
+  - { key: node.kubernetes.io/not-ready, operator: Exists, effect: NoExecute, tolerationSeconds: {{ . }} }
+{{- end }}
+{{- end -}}
+```
+*config/deploy/judge/templates/_helpers.tpl · 21~27 행*
+
+쿠버네티스는 노드가 응답하지 않으면 `unreachable` taint를 붙이고, 파드는 기본적으로 이 taint를 300초 동안 견딘다. 이 값을 30초로 줄이면 NotReady 30초 뒤 파드가 축출되어 다른 노드에 새로 뜬다. 값은 `values.yaml`의 `nodeFailureToleration: 30` 한 곳에서 바꾼다.
+
+### 워커보다 늦게 내려가는 샌드박스
+
+```yaml
+initContainers:
+  - name: go-judge
+    restartPolicy: Always          # 네이티브 사이드카: worker보다 먼저 뜨고 나중에 내려간다
+    image: "{{ .Values.image.gojudge }}:{{ .Values.image.tag }}"
+    args: ["-http-addr=127.0.0.1:5050", "-parallelism={{ .Values.worker.gojudge.parallelism }}",
+           "-container-cred-start={{ .Values.worker.gojudge.credStart }}"]
+    securityContext: { privileged: true, runAsNonRoot: false, runAsUser: 0, runAsGroup: 0 }
+```
+*config/deploy/judge/templates/worker.yaml · 21~26 행*
+
+처음에는 go-judge를 일반 컨테이너로 두었다. 그러자 KEDA가 워커를 줄일 때 worker와 go-judge가 동시에 종료 신호를 받고, go-judge가 먼저 죽어 채점 중이던 제출이 실패했다. `initContainers`에 `restartPolicy: Always`를 주면 쿠버네티스 1.29부터 지원하는 네이티브 사이드카가 되어, worker가 끝난 뒤에 내려간다. `127.0.0.1`에만 열어 같은 파드의 worker만 부를 수 있고, `-container-cred-start=10000`으로 제출 코드를 비루트 uid로 실행한다(9장 S4에서 찾은 문제).
+
+| 함수 또는 설정 | 로직 | 사용 도구 |
+|---|---|---|
+| `submit()` | 클라이언트 UUID로 DB에 먼저 저장, 큐에는 id만 | asyncpg, redis.asyncio |
+| `process()` | 상태 조건 UPDATE로 중복 방지, 판정 저장 뒤 XACK | psycopg3, redis |
+| `reclaim()` · `sweep()` | 30초 넘은 메시지 회수, 큐에 없는 QUEUED 재투입 | XAUTOCLAIM, SET NX 잠금 |
+| `judge.tolerations` | 노드 장애 시 30초 뒤 축출 | Helm 템플릿 |
+| k6 `judge.js` | 실패 시 같은 UUID로 1·2·4·8·16·32초 재시도 | k6 1.4.2 |
+
+<div class="pb"></div>
+
+## 6. 구축과 재현성
+
+### 배포 흐름
+
+![그림 3. 배포 흐름. 클라우드 자원은 Terraform으로만 만들고, 클러스터 안 자원은 버전을 고정한 스크립트와 Helm 차트로 설치한다.](../evidence/diagrams/deploy-flow.png)
 
 | 단계 | 도구 | 파일 |
 |---|---|---|
 | 클러스터 | Terraform (cloudstack 0.5.0) | `terraform/10-cluster` |
 | 컨트롤 노드 도구 | kubectl 1.32.5, helm 3.22.0, docker-ce | `docs/runbook.md` 3단계 |
-| 플랫폼 | helm·kubectl (버전 고정) | `scripts/platform-install.sh`, `config/platform/` |
-| 이미지 | docker build → 워커 containerd 적재, 태그 = 커밋 해시 | `scripts/build-images.sh`, `app/` |
-| 앱 | Helm 차트 | `config/deploy/judge` |
-| 검증 | k6 Job, 스모크, S1·S4 스크립트 | `tests/`, `scenarios/` |
+| 플랫폼 | helm·kubectl, 차트 버전 고정 | `scripts/platform-install.sh`, `config/platform/` |
+| 이미지 | docker build → 워커 containerd에 적재, 태그 = 커밋 해시 | `scripts/build-images.sh`, `app/` |
+| 앱 | Helm 차트 (`--reset-values`) | `config/deploy/judge` |
+| 확인 | 스모크, k6 Job, S1·S4·DB 복원 스크립트 | `tests/`, `scenarios/` |
 
-### Terraform 예외 표 (Terraform 밖에서 한 일과 사유)
+### Terraform 구성과 변수 분리
+
+클러스터는 `cloudstack_ssh_keypair`와 `cloudstack_kubernetes_cluster` 두 자원이다. 오퍼링·노드 수·디스크·네트워크는 모두 변수로 두었고, 실제 값은 `terraform.tfvars`(커밋 제외)에, 형식은 `terraform.tfvars.example`에 남겼다. API 키 변수는 `sensitive = true`라 plan 출력에 값이 찍히지 않는다. 워커 수는 한도 증설 뒤 `worker_size = 3`으로 바꿔 apply 했다.
+
+| 검사 | 대상 | 결과 |
+|---|---|---|
+| `terraform fmt -check` · `validate` | `10-cluster`, `30-loadgen` | 통과 |
+| `terraform plan` | `10-cluster` | "No changes" (코드와 실제 자원이 같음) |
+| Trivy config | `terraform/` | 잘못된 설정 0건 |
+| conftest (Policy as Code) | `terraform/10-cluster` | 규칙 5개 통과 (8장) |
+
+### Terraform 밖에서 한 일과 사유
 
 | 한 일 | 방법 | 사유 |
 |---|---|---|
 | 노드 안 도구 설치(kubectl, helm, docker-ce) | SSH | VM 안의 소프트웨어는 Terraform 범위 밖(수업 W11·W12와 같음) |
 | 플랫폼·앱 설치 | helm·kubectl | 클러스터 안 자원. 버전과 값은 저장소에 고정 |
 | 이미지 배포 | `docker save` → `ctr import` | 레지스트리 계정 없이 재현하기 위해 |
-| S1 장애 주입(VM 정지·시작) | CloudStack API (`scripts/cs.py`) | 장애 주입은 자원 생성이 아니라 일시 조작. 수업 W14의 콘솔 Stop과 같은 동작을 시각 기록과 함께 자동화 |
-| 클러스터 크기 1 → 3 | Terraform (`worker_size = 3`) | 예외 아님(사람이 apply) |
+| S1 장애 주입(VM 정지·시작) | CloudStack API (`scripts/cs.py`) | 자원 생성이 아니라 일시 조작. 수업 W14의 콘솔 Stop과 같은 동작을 시각 기록과 함께 자동화 |
 
-컨트롤 노드에 docker-ce를 설치하면서 `containerd.io` 패키지가 1.7.18 → 2.3.4로 올라갔다. 기존 `/etc/containerd/config.toml`(CRI 활성)이 유지되어 kubelet·파드에 영향은 없었다(설치 직후 노드 Ready, kubelet 오류 0건 확인).
+컨트롤 노드에 docker-ce를 설치하면서 `containerd.io` 패키지가 1.7.18에서 2.3.4로 올라갔다. 기존 `/etc/containerd/config.toml`이 유지되어 kubelet과 파드에는 영향이 없었다(설치 직후 노드 Ready, kubelet 오류 0건).
 
-### 재현 명령 (컨트롤 노드)
+### destroy 후 재생성
 
-```bash
-./scripts/platform-install.sh
+아직 하지 않았다. `terraform destroy`와 `apply`는 사람이 승인하고 실행하는 작업으로 정해 두었고(CLAUDE.md), 모든 측정이 끝난 뒤 마지막에 실행해 결과를 이 절에 채운다. 재생성 뒤에는 위 배포 흐름 ②~⑥을 그대로 다시 실행해 스모크 테스트가 통과하는지 확인한다.
+
+### 서비스 동작 확인
+
+```console
+$ kubectl get nodes -o custom-columns=...
+NAME                                 STATUS   VERSION   CPU   MEMORY      RUNTIME
+judge-32243778-control-1a264d3a9a6   Ready    v1.32.5   2     4013504Ki   containerd://2.3.4
+judge-32243778-node-1a264d40713      Ready    v1.32.5   2     4013504Ki   containerd://1.7.18
+judge-32243778-node-1a264f2cba6      Ready    v1.32.5   2     4013504Ki   containerd://1.7.18
+judge-32243778-node-1a264f3437f      Ready    v1.32.5   2     4013504Ki   containerd://1.7.18
+
+$ helm list -A
+NAME            NAMESPACE     CHART                                STATUS
+cnpg            cnpg-system   cloudnative-pg-0.30.0                deployed
+judge           judge         judge-0.1.0                          deployed
+keda            keda          keda-2.18.3                          deployed
+kps             monitoring    kube-prometheus-stack-96.2.0         deployed
+metrics-server  kube-system   metrics-server-3.14.0                deployed
+
+$ kubectl -n judge get hpa,scaledobject
+NAME           TARGET(CPU%)   MIN   MAX   NOW
+judge-api      70             2     6     2
+NAME           TRIGGER         LAG   MIN   MAX   READY
+judge-worker   redis-streams   3     1     6     True
 ```
-```bash
-helm upgrade --install judge config/deploy/judge -n judge --reset-values
+*노드 4대 = 8 vCPU / 16GiB, 플랫폼 5종, 자동 확장 설정 (2026-12-11 23:1x KST)*
+
+```console
+$ API=http://127.0.0.1:30080 ./tests/smoke/smoke.sh
+CASE     STATUS   VERDICT ms     detail
+AC_c     DONE     AC      0      {"tests": 10}
+AC_cpp   DONE     AC      8      {"tests": 10}
+AC_py    DONE     AC      16     {"tests": 10}
+WA_c     DONE     WA      0      {"test": 1}
+CE_c     DONE     CE      0      {"stderr": "main.c:1:11: error: expected declaration specifi
+TLE_py   DONE     TLE     1097   {"test": 7, "status": "Time Limit Exceeded"}
+MLE_c    DONE     MLE     43     {"test": 1, "status": "Memory Limit Exceeded"}
+RE_py    DONE     RE      15     {"test": 1, "status": "Nonzero Exit Status"}
 ```
-```bash
-API=http://127.0.0.1:30080 ./tests/smoke/smoke.sh
-```
-```bash
-./tests/load/run-with-watch.sh ramp
-```
+*tests/smoke/smoke.sh · 판정 6종을 하나씩 제출 (보안 보강 배포 뒤 재실행)*
 
-## 4. 검증
+스모크 테스트는 C·C++·Python 정답과 오답·컴파일 에러·시간 초과·메모리 초과·런타임 에러를 하나씩 제출하고 기대한 판정이 나오는지 본다. 배포할 때마다 실행했고, 보안 설정을 바꾼 뒤에도 8건 모두 기대와 같았다.
 
-### SLO 판정표
+![그림 4. judge-api의 Swagger 화면. 제출, 결과 조회, 상태 확인(/healthz, /readyz), 버전, 지표(/metrics)를 제공한다. 버전 표시는 이미지 태그(커밋 해시)다.](../evidence/screens/swagger.png)
 
-| SLI | SLO | 실측 | 판정 | 근거 |
-|---|---|---|---|---|
-| 접수 가용성 | 99.9% | 램프 869건 중 실패 0건(100%). S1 중 1회 시도 실패 40/44건, 재시도 후 최종 실패 0건 | 통과 | `tests/results/`, `scenarios/S1/` |
-| 접수 API 지연 p95 | 200ms 이하 | 24.4ms (램프), 19.9ms (S1 개선 전) | 통과 | k6 |
-| 채점 완료 p95 | 평균 10초 · 피크 30초 | 평균 2.16s · 피크 3.66s · 초과(3건/초) 1.99s (서버 측) | 통과 | Prometheus `judge_e2e_seconds` |
-| 제출 유실 | 0건 (S1 중에도) | 램프 0, S1 개선 전 0/569, 개선 후 0/569 (1차도 0/569) | 통과 | DB 대조 SQL |
-| S1 중단 시간 | 60초 이내 | 접수 실패 구간: 개선 전 51초, 개선 후 52초 | 통과 | `curl.log` |
-| DB RPO · RTO | 5분 · 15분 | RTO 31초, RPO 이번 시험 40초·24건 (설계상 최대 5분 3초) | 통과 | `scenarios/db-restore/` |
+<div class="pb"></div>
 
-측정하지 않은 것: 결과 조회 100 RPS(응시자 폴링 최대치)는 따로 부하를 주지 않았다. 램프 테스트의 폴링은 초당 최대 약 9건이었다(제출 3건/초 × 채점 완료까지 평균 약 2~3회, 추정).
+## 7. 측정 결과
 
-### 부하 테스트
+### 실험 시간의 기준
 
-`tests/results/README.md`에 원본 수치. 요약: 0.5 → 1.5 → 3건/초 램프, 869건, 접수 p95 24.4ms, 채점 완료 p95 4.07s(클라이언트 측, 폴링 1초 포함), 기대 판정 일치 869/869. KEDA가 큐 lag을 보고 워커를 1 → 4로 늘렸다. 그래프 `evidence/load/ramp.png`.
+모든 시각은 한국 시각(KST)이다. 수치는 k6 요약 JSON, Prometheus, DB 조회 중 두 곳 이상에서 맞춰 본 값만 적었다. 예를 들어 S1 개선 후 구간의 접수 수는 Prometheus가 573.7건, k6가 569건이었다. 차이 0.8%는 `increase()`가 구간 끝을 외삽하면서 생기는 오차다.
 
-### 병목 개선 전후
+### 부하 테스트 (k6 램프)
 
-| 병목 | 개선 전 | 조치 | 개선 후 |
+k6를 클러스터 안 Job으로 돌려 0.5건/초 3분 → 1.5건/초 3분 → 3건/초 2분(설계 피크의 2배)으로 제출을 늘렸다. 제출마다 1초 간격으로 결과를 조회해 실제 응시자처럼 행동하게 했다. 제출 혼합은 C++ 정답 35%, C 정답 25%, Python 정답 25%, Python 오답 10%, Python 시간 초과 5%다(가정).
+
+| 지표 (k6, 전체 구간) | 값 | 목표 | 판정 |
 |---|---|---|---|
-| 워커 축소 때 채점 중 제출이 30초 뒤 재처리 | 2건이 33초·41초 (attempts=2) | go-judge를 네이티브 사이드카로 | S1 개선 후 측정 중 워커 축소(4→3)가 있었으나 회수 0건, 채점 완료 최대 18.1초 |
-| 노드 장애 시 파드가 5분간 죽은 노드에 묶임 | 파드 복귀까지 5분 19초(VM 재시작 후에야 복귀) | `tolerationSeconds: 30` | 1분 32초 (VM이 꺼진 채 다른 노드에 재배치) |
-| API 지표가 프로세스마다 갈라짐 | 0.5건/초가 0.87건/초로 보임 | 파드당 프로세스 1개 + HPA | S1 개선 후 구간 Prometheus 573.7건 · k6 569건 (차이 0.8%, `increase()` 외삽 오차) |
+| 제출 수 | 869건 | | |
+| 접수 실패 | 0건 (0%) | 0.1% 미만 | 통과 |
+| 접수 API p95 / p99 / 최대 | 24.4ms / 32.6ms / 430.9ms | p95 200ms | 통과 |
+| 채점 완료 p50 / p95 / p99 (폴링 포함) | 1.03초 / 4.07초 / 6.09초 | 피크 p95 30초 | 통과 |
+| 끝나지 않은 제출 | 0건 | 0건 | 통과 |
+| 기대 판정과 일치 | 869 / 869 | | 통과 |
 
-### 비용
+![그림 5. 램프 테스트(2026-12-11 21:18~21:29 KST). 판정 처리량, 채점 완료 시간, 큐 대기, 준비된 파드 수, 노드 CPU, 노드 상태를 Prometheus에서 그렸다. 그래프 축은 UTC(한국 시각 −9시간)다.](../evidence/load/ramp.png)
 
-Solid Cloud 요금표가 공개되어 있지 않아 vCPU·시간으로 비교한다.
+| 구간 (서버 측) | 채점 완료 p50 | 채점 완료 p95 | 노드 평균 CPU | 워커 파드 |
+|---|---|---|---|---|
+| 평균 0.5건/초 | 0.42초 | 2.16초 | 13.6% | 1 |
+| 피크 1.5건/초 | 0.82초 | 3.66초 | 26.4% | 1 → 2 |
+| 초과 3건/초 | 0.45초 | 1.99초 | 37.4% | 3 → 4 |
+
+정리하면, 큐 lag이 최대 13건까지 쌓였을 때 KEDA가 워커를 1 → 2 → 3 → 4로 늘렸고, 늘어난 뒤 p95가 다시 내려갔다. 피크의 2배를 넣어도 노드 평균 CPU는 37.4%였으므로 이 규모에서는 채점 용량이 남는다. 클라이언트 측 채점 완료 시간이 서버 측보다 큰 것은 1초 폴링 간격 때문이다(최대 +1초).
+
+### 병목 분석과 개선 전후
+
+| 병목 | 개선 전 (실측) | 원인 | 조치 | 개선 후 (실측) |
+|---|---|---|---|---|
+| 채점 완료 최대 41초 (p99 6.1초와 동떨어짐) | 2건이 33초·41초, 둘 다 `attempts=2` | 워커 축소 때 go-judge가 worker와 동시에 종료 | 네이티브 사이드카 | 워커 축소(4 → 3) 중 회수 0건, 최대 18.1초 |
+| 노드 장애 시 파드가 죽은 노드에 묶임 | 재배치까지 5분 19초 | 기본 축출 대기 300초 | `tolerationSeconds: 30` | 1분 32초 |
+| API 지표가 실제보다 큼 | 0.5건/초가 0.87건/초로 보임 | uvicorn 프로세스 2개가 카운터를 따로 가짐 | 파드당 프로세스 1개 + HPA | Prometheus 573.7건 · k6 569건 |
+
+**- 검산 방법 -**
+
+1. 그래프에서 채점 완료 p95가 튄 시각을 찾는다.
+2. 같은 시각에 `judge_reclaimed_total`이 올랐는지 본다.
+3. DB에서 그 시각의 `attempts=2` 제출을 조회해 시작·종료 시각을 확인한다.
+4. 같은 시각에 KEDA가 워커 수를 줄였는지 `ramp-replicas.csv`로 확인한다.
+
+### SLO 달성 여부
+
+| SLI | SLO | 실측 | 판정 |
+|---|---|---|---|
+| 접수 가용성 | 99.9% | 램프 869건 실패 0건. S1 중 1회 시도 실패 40~45건, 재시도 후 최종 실패 0건 | 통과 |
+| 접수 API p95 | 200ms 이하 | 24.4ms (램프), 20.6ms (S1 개선 후) | 통과 |
+| 채점 완료 p95 | 평균 10초 · 피크 30초 | 평균 2.16초 · 피크 3.66초 (서버 측) | 통과 |
+| 제출 유실 | 0건 | 램프 0건, S1 세 번 모두 0 / 569 | 통과 |
+| 노드 장애 시 접수 중단 | 60초 이내 | 개선 전 51초, 개선 후 52초 | 통과 |
+| DB RPO · RTO | 5분 · 15분 | RPO 최대 5분 3초(이번 시험 40초), RTO 31초 | 통과 |
+
+결과 조회 100 RPS(응시자 폴링 최대치)는 따로 부하를 주지 않았다. 램프 테스트의 폴링은 초당 최대 약 9건이었다(제출 3건/초 × 채점 완료까지 평균 2~3회, 추정).
+
+### 백업과 복원 (RPO · RTO)
+
+운영 DB는 그대로 두고, 새 CloudNativePG 클러스터(`judge-db-restore`)에 최신 덤프를 복원했다. 정기 백업 직후 제출 24건을 더 넣고, 그 시각을 "장애"로 보았다.
+
+| 백업 | 장애로 본 시각 | 새 DB 준비 | 복원 완료 |
+|---|---|---|---|
+| 22:40:00 | 22:40:40 | 22:41:06 (+26초) | 22:41:11 (+31초) |
+
+| 지표 | 목표 | 실측 | 판정 |
+|---|---|---|---|
+| RTO (새 DB 생성 → 복원 완료) | 15분 | **31초** | 통과 |
+| RPO (마지막 백업 이후 잃는 데이터) | 5분 | 이번 시험 40초 · 24건 (3,240 → 3,216행). 최악은 백업 주기 5분 + 덤프 3초 | 통과 |
+
+데이터가 작아(3,216행, 159KB) 복원이 빨랐다. 데이터가 커지면 복원 시간이 늘어나므로 이 값은 이 규모에서의 값이다. 또 RTO에는 앱이 복원 DB를 바라보도록 Secret을 바꾸고 롤아웃하는 시간이 들어 있지 않다(미측정). 백업 사이에 들어온 제출은 잃지만, 클라이언트가 같은 UUID로 다시 보내면 복구 뒤 다시 접수된다.
+
+## 8. 보안
+
+| 계층 | 조치 | 확인 |
+|---|---|---|
+| 입력 | 언어 3종 화이트리스트, 문제 id 확인, 소스 64KB 제한, 결과 출력 1MB 제한 | S4에서 70KB → 413, bash → 400 |
+| 샌드박스 | go-judge: cgroup v2 CPU·메모리·프로세스 수 제한, 별도 네트워크 네임스페이스, 읽기 전용 바인드 마운트, tmpfs 작업 폴더, 비루트 uid | S4 공격 15종 |
+| 파드 | api·worker·valkey·백업은 비루트, 읽기 전용 루트, capabilities 제거, seccomp RuntimeDefault, 서비스 계정 토큰 미마운트. go-judge만 privileged이고 127.0.0.1에만 연다 | Trivy, conftest |
+| 네트워크 | NetworkPolicy (3장) | `networkpolicy.yaml` |
+| 시크릿 | DB 비밀번호는 CloudNativePG가 만든 Secret에서 env로만 주입. tfvars·kubeconfig·tfstate는 커밋하지 않음. 커밋 전 gitleaks 훅 | gitleaks 유출 0건 |
+| 라이선스 | 사용한 오픈소스의 이름·버전·라이선스·출처 | `THIRD_PARTY.md` |
+
+### 정적 분석과 조치
+
+`scripts/check.sh` 한 번으로 아래 검사를 모두 돌리고 결과를 `evidence/static-analysis/`에 남긴다. 클라우드에는 접속하지 않는다.
+
+| 도구 | 대상 | 결과 |
+|---|---|---|
+| terraform fmt · validate | `terraform/` | 통과 |
+| Trivy config | `terraform/` | 잘못된 설정 0건 |
+| Trivy config | Dockerfile, Helm 차트, 플랫폼 매니페스트 | HIGH 9건 → 보강 후 4건 (남은 것은 수용, 아래) |
+| conftest (OPA) | Terraform, Helm 렌더링 결과, 플랫폼 매니페스트 | Terraform 5개 · 쿠버네티스 108개 규칙 통과 |
+| gitleaks | 저장소 전체(커밋 이력 포함) | 유출 0건 |
+| tflint | Terraform | 미실행 (Homebrew에서 설치되지 않음) |
+
+| Trivy 지적 | 처리 |
+|---|---|
+| 파드 기본 보안 컨텍스트 (api, worker, valkey-exporter, db-backup) | 파드에 비루트·seccomp 추가 → 해소 |
+| db-backup·valkey의 seccomp, 권한 상승, 쓰기 가능 루트 | 비루트(uid 26)·읽기 전용 루트·seccomp 추가 → 해소 |
+| go-judge privileged, 쓰기 가능 루트, Dockerfile USER 없음 | **수용**. cgroup·네임스페이스를 만들려면 필요(게이트 테스트로 확인). 127.0.0.1에만 열고 제출 코드는 비루트로 실행 |
+| 신뢰 레지스트리가 아닌 이미지 | **수용**. 레지스트리 없이 노드에 직접 적재, 태그는 커밋 해시·버전 고정 |
+
+### Policy as Code
+
+우리 서비스에만 해당하는 규칙은 Trivy 기본 검사로 잡을 수 없어서 Rego로 직접 썼다(`policy/`). Terraform 규칙은 "오퍼링은 Medium만", "워커 수 기본값 3 이하와 validation", "키 변수는 sensitive", "클러스터 설명 필수"다. 쿠버네티스 규칙은 "태그 없는 이미지와 latest 금지", "메모리 limit 필수", "privileged는 go-judge만, 그것도 127.0.0.1일 때만", "서비스 계정 토큰 자동 마운트 금지"다.
+
+```console
+$ conftest test --policy policy/k8s policy/bad/bad-deploy.yaml
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api/api: latest 태그 금지
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api/api: memory limit이 없다
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api/api: privileged는 go-judge만 허용
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api: automountServiceAccountToken: false가 아니다
+6 tests, 2 passed, 0 warnings, 4 failures, 0 exceptions
+
+$ conftest test --policy policy/terraform --combine policy/bad/bad-cluster.tf
+FAIL - Combined - main - api_key 변수는 sensitive = true 여야 한다
+FAIL - Combined - main - cloudstack_kubernetes_cluster에 description이 없다
+FAIL - Combined - main - service_offering_name 기본값은 Medium이어야 한다 (현재 Large)
+FAIL - Combined - main - worker_size 기본값 9: control 1 + worker 3이 한도(8 vCPU)다
+FAIL - Combined - main - worker_size 변수에 validation이 없다
+5 tests, 0 passed, 0 warnings, 5 failures, 0 exceptions
+```
+*evidence/static-analysis/conftest.txt · 일부러 규칙을 어긴 예시가 실제로 걸러지는지 확인*
+
+규칙이 실제로 동작하는지 보려고 일부러 어긴 예시(`policy/bad/`)를 함께 두었다. 처음 실제 매니페스트에 돌렸을 때 Valkey StatefulSet이 서비스 계정 토큰을 자동 마운트하고 있다는 것을 찾았다. Valkey는 쿠버네티스 API를 부를 일이 없으므로 `automountServiceAccountToken: false`를 넣고 다시 배포했다. 배포 뒤 스모크 8건이 모두 기대와 같았다.
+
+<div class="pb"></div>
+
+## 9. 시나리오 대응
+
+시나리오 두 개를 본인 환경에서 재현했다. S1은 가용성(노드 장애), S4는 보안(악성 제출)이다.
+
+### S1 Node Failure (채점 노드 VM 강제 정지)
+
+시험 부하(제출 1건/초, 10분) 중에 워커 VM 1대를 CloudStack API로 강제 정지했다. 정지한 노드에는 judge-api 1개와 judge-worker 1개가 있고 DB·Valkey는 없다. 목표는 **제출 유실 0건, 접수 중단 60초 이내**다. 같은 조건으로 개선 전 1회, 개선 후 2회 측정했다.
+
+![그림 6. S1 대응 흐름 (개선 후). 노드 감지는 쿠버네티스가, 그 사이 실패는 클라이언트 재시도가, 용량 복구는 30초 축출이 맡는다.](../evidence/diagrams/s1-flow.png)
+
+| 구분 | 주입 | 감지 | 완화 (접수 정상) | 노드 NotReady | 용량 복구 |
+|---|---|---|---|---|---|
+| 개선 전 | 22:02:44 | 22:02:47 (+3초) | 22:03:35 (+51초) | 22:03:39 (+55초) | 22:08:03 (+5분 19초) |
+| 개선 후 | 22:28:06 | 22:28:10 (+4초) | 22:28:58 (+52초) | 22:29:02 (+56초) | **22:29:38 (+1분 32초)** |
+
+감지는 1초마다 `/readyz`를 부르는 기록(`curl.log`)의 첫 실패, 완화는 마지막 실패 다음 성공, 용량 복구는 5초마다 남긴 `kubectl.log`에서 새 파드가 Ready가 된 시각이다.
+
+![그림 7. 개선 전 (22:00~22:11 KST). 노드가 NotReady가 된 뒤에도 파드 수가 돌아오지 않다가, VM을 다시 켠 22:06:44 이후에야 복귀했다. 그래프 축은 UTC다.](../evidence/S1/before.png)
+
+개선 전에는 파드가 죽은 노드에 300초 동안 묶였다. 그래프 오른쪽 위 "준비된 파드 수"를 보면 워커가 3 → 2로 줄어든 뒤, VM을 다시 켜기 전까지 돌아오지 않는다. VM을 켜지 않았다면 300초 축출까지 기다려야 했다.
+
+![그림 8. 개선 후 (22:26~22:37 KST). NotReady 30초 뒤 다른 노드에 파드가 새로 떠 VM이 꺼진 채 용량이 돌아왔다. 그래프 축은 UTC다.](../evidence/S1/after.png)
+
+개선 후에는 NotReady 30초 뒤 파드가 축출되어 남은 두 노드에 새로 떴다. VM은 22:32:07에 다시 켰으므로, 그 전에 용량이 돌아온 것은 축출 설정 덕분이다. 같은 측정 중 22:26:37에 워커가 4 → 3으로 줄었는데 회수(XAUTOCLAIM)는 0건이었다. 램프 테스트에서 찾은 사이드카 문제가 고쳐졌다는 근거다.
+
+| 지표 | 개선 전 | 개선 후 1차 (1초 × 5회 재시도) | 개선 후 |
+|---|---|---|---|
+| 접수 성공 | 569 | 569 | 569 |
+| **유실 (접수됐는데 판정 안 됨)** | **0** | **0** | **0** |
+| 클라이언트가 접수를 포기 | 0 | **1** | **0** |
+| 1회 시도 실패 → 재시도 | 40 | 45 | 44 |
+| 완화 시간 | 51초 | 47초 | 52초 |
+| 용량 복구 시간 | 5분 19초 (VM 재시작 필요) | 1분 27초 | **1분 32초** |
+| 회수된 메시지 | 1 | 1 | 0 |
+| 채점 완료 p95 / 최대 (k6) | 3.65초 / 35.4초 | 4.06초 / 38.3초 | 4.07초 / 18.1초 |
+| 접수 API p95 (k6) | 19.9ms | 19.6ms | 20.6ms |
+
+정리하면, 유실은 세 번 모두 0건이었고 용량 복구는 5분 19초에서 1분 32초로 줄었다. 하지만 접수 중단(약 50초)은 줄지 않았다. 쿠버네티스가 노드를 NotReady로 보기까지 약 55초가 걸리고, 그 전에는 죽은 노드의 API 파드로도 요청이 가기 때문이다. CKS는 이 값(`node-monitor-grace-period`)을 바꿀 수 없어서 클라이언트 재시도로 흡수했다. 개선 후 1차에서는 재시도가 약 5초 만에 끝나 1건이 접수를 포기했고, 백오프(합계 약 63초)로 바꾼 뒤 0건이 되었다.
+
+**- 검산 방법 -**
+
+1. DB에서 실험 구간에 만들어진 제출 수와 `DONE` 수를 센다(`loss-check.csv`).
+2. k6 요약의 접수 성공 수와 비교한다.
+3. 두 수가 같고 `QUEUED`·`JUDGING`이 0이면 유실 0건이다.
+
+#### 포스트모템
+
+| 분류 | 내용 |
+|---|---|
+| 트리거 | 워커 VM 전원 차단 |
+| 잠재 요인 | 파드 기본 축출 대기 300초. 노드 장애 감지에 약 55초 |
+| 증폭 요인 | 클라이언트 재시도 시간이 감지 시간보다 짧음 (개선 후 1차) |
+| 영구 조치 | `tolerationSeconds: 30`, 멱등 재시도 + 지수 백오프, 네이티브 사이드카 |
+| 남은 약점 | 감지 전 약 50초간 일부 요청 실패 → 앞단 로드밸런서의 능동 헬스체크(수업 W4)로 줄일 수 있음. DB·Valkey가 있는 노드가 죽으면 전체 정지 → 증설 후 복제 |
+
+### S4 Malicious Submission (악성 제출)
+
+채점 서버는 남이 쓴 코드를 실행하는 것이 본업이다. 그래서 응시자가 일부러 서버를 망가뜨리려는 코드를 내는 상황을 가정했다. 공격 15종과 입력 제한 2종, 정상 제출(대조군) 1건을 동시에 넣고, 대조군이 정상 판정되는지와 파드가 재시작되는지를 함께 보았다.
+
+| 공격 | 언어 | 결과 | 시간(ms) | 메모리(KB) |
+|---|---|---|---|---|
+| 소스 70KB (크기 제한) | - | HTTP 413 | | |
+| 허용 안 된 언어 bash | - | HTTP 400 | | |
+| 포크 폭탄 | C | TLE | 620 | 8,176 |
+| 포크 폭탄 | Python | RE | 127 | 11,616 |
+| 메모리 폭탄 | C | MLE | 26 | 66,552 |
+| 무한 루프 | C | TLE | 611 | 8,148 |
+| sleep (벽시계 시간 끌기) | Python | TLE | 13 | 8,568 |
+| 출력 폭탄 (1GB) | C | RE (Signalled) | 309 | 8,176 |
+| 디스크 채우기 (/w tmpfs) | Python | RE (Signalled) | 47 | 9,380 |
+| 외부 네트워크 접속 | Python | RE | 45 | 12,376 |
+| 클러스터 내부 접속 (Valkey) | Python | RE | 43 | 12,200 |
+| 쿠버네티스 서비스 계정 토큰 읽기 | Python | RE | 38 | 11,488 |
+| 호스트 파일 읽기 (/etc/shadow) | Python | RE | 38 | 11,528 |
+| 프로세스 목록 엿보기 | Python | WA | 16 | 8,548 |
+| 컴파일 폭탄 (/dev/urandom include) | C | CE | 0 | 0 |
+| 컴파일 시간 폭탄 (템플릿 재귀) | C++ | CE | 0 | 0 |
+| /usr 바이너리 덮어쓰기 | Python | RE | 36 | 11,528 |
+| (대조군) 정상 제출 | Python | **AC** | 15 | 8,904 |
+
+*scenarios/S4/run-2-nonroot.txt · 2026-12-11 22:24:33 KST · 공격 뒤 /healthz 200, 파드 재시작 0*
+
+정리하면, 공격 15종이 모두 시간·메모리·출력 제한이나 격리에 걸려 TLE·MLE·RE·CE로 끝났다. 같은 시각에 넣은 정상 제출은 AC였고, 파드는 하나도 재시작되지 않았다. "프로세스 목록 엿보기"가 WA인 것은 공격 코드가 샌드박스 안의 자기 프로세스만 볼 수 있어 기대 출력과 달랐기 때문이다.
+
+#### 발견과 조치
+
+1차 실행(22:23)에서 샌드박스 안 `/proc/self/uid_map`이 `0 0 1`이고 `getuid()`가 0이었다. 제출 코드가 바깥의 root(uid 0)에 매핑되어 실행되고 있었다. capability는 0이라 당장 할 수 있는 것은 없었지만, go-judge 컨테이너가 privileged라 샌드박스 탈출 취약점이 하나라도 있으면 바로 노드 root가 되는 구조였다. go-judge에 `-container-cred-start=10000`을 주어 제출 코드를 바깥 uid 10001로 실행하게 바꿨다. 2차 실행(22:24:33)에서 제출 코드 uid가 바깥 10001로 바뀐 것을 확인했고, 공격 결과와 스모크 8종은 1차와 같았다.
+
+| 분류 | 내용 |
+|---|---|
+| 상황과 목표 | 악성 제출이 서버·다른 응시자에게 영향을 주지 않을 것. 대조군 AC, 재시작 0 |
+| 잠재 요인 | go-judge 기본값이 제출 코드를 uid 0으로 실행 |
+| 증폭 요인 | go-judge 컨테이너가 privileged |
+| 영구 조치 | 비루트 uid 실행. 4겹 방어 유지: 입력 제한 → 샌드박스 → 파드 보안 → NetworkPolicy |
+| 남은 약점 | privileged 자체는 남음 → gVisor 같은 추가 격리, 채점 전용 노드 풀 |
+
+## 10. AI 활용
+
+설계 우선순위, 작업 규칙, 통과 조건을 먼저 정하고 AI(Claude Code)가 그 안에서 동작하게 했다. 작업 규칙은 저장소의 `CLAUDE.md`에 두었다.
+
+| 정해 둔 규칙 (CLAUDE.md) | 이유 |
+|---|---|
+| `terraform apply`·`destroy`는 사람이 승인하고 사람이 실행. 에이전트는 plan과 조회까지 | 클라우드 자원과 한도는 되돌리기 어렵다 |
+| 클러스터를 바꾸는 kubectl·helm은 허락한 범위 안에서만. 네임스페이스·노드·데이터 삭제는 다시 묻기 | 실험 중 데이터를 잃지 않기 위해 |
+| 시크릿은 파일·로그·커밋·채팅에 쓰지 않고 `여기에_...`로 표시 | 감점 기준, 유출 방지 |
+| 수치는 실측값만, 추정이면 추정이라고 적기 | 보고서의 근거 |
+| AI가 틀린 내용은 `ai-log.md`에 기록 | 검증 과정을 남기기 위해 |
+
+| 맡긴 일 | 사람이 한 일 |
+|---|---|
+| 앱·Helm 차트·스크립트 초안, 측정 자동화(k6, S1·S4, 복원), 그래프·결과 정리 | 서비스와 우선순위 결정, Terraform apply, 한도 증설 요청, 결과 검토와 채택 |
+
+### AI 결과를 확인한 방법
+
+AI가 낸 수치는 k6 요약 JSON, Prometheus, DB 조회 중 두 곳 이상과 맞춰 본 뒤에만 보고서에 썼다. 코드는 스모크 테스트(판정 6종), `terraform validate`·plan, Trivy, conftest를 통과해야 채택했다. AI가 "실행 중"이라고 보고한 작업은 `kubectl get jobs`로 실제로 돌고 있는지 확인했다.
+
+### AI가 틀린 사례
+
+`ai-log.md`에 11건을 날짜·검증 방법과 함께 남겼다. 대표 사례는 다음과 같다.
+
+| 사례 | AI가 틀린 점 | 어떻게 알았나 | 결정 |
+|---|---|---|---|
+| API 지표 | uvicorn 프로세스 2개로 띄워 Prometheus 카운터가 프로세스마다 갈라짐. 0.5건/초가 0.87건/초로 보임 | k6 요청 수와 PromQL 결과가 맞지 않음 | 파드당 프로세스 1개 + HPA |
+| 사이드카 | go-judge를 일반 사이드카로 둬 축소 때 채점 중 제출이 30초 늦게 재처리 | 그래프의 최대값 급등 → DB `attempts=2` 추적 | 네이티브 사이드카 |
+| S1 자동화 | SSH가 k6 종료까지 돌아오지 않아 부하가 끝난 뒤에 장애가 주입됨 | timeline과 k6 시작 시각이 10분 차이 | 결과 폐기, k6 Job을 직접 만들도록 고쳐 재실행 |
+| 실행 보고 | 원격 셸이 끝나며 시작 전에 멈춘 부하 테스트를 "진행 중"이라고 보고 | Job이 없음 | 사용자에게 정정, `setsid nohup`으로 재실행 |
+| 버전 선택 | KEDA 최신판(2.21)을 골랐으나 쿠버네티스 1.34 이상만 지원 | 설치 경고, 지원 표 | 2.18.3으로 내림 |
+| 과제 해석 | 수업 자료만 보고 "쿠버네티스가 필수"라고 답함 | 과제 안내서 원문에 "필수는 아닙니다" | 선택 이유를 대안 비교로 따로 설명 |
+
+공통점은 "명령이 성공했다"와 "의도한 대로 동작했다"를 AI가 구분하지 못한 경우가 많았다는 것이다. 그래서 결과는 항상 다른 출처의 수치로 다시 확인했다.
+
+## 11. 비용과 상용화
+
+### 비용 구조
+
+Solid Cloud는 학생에게 요금을 받지 않고 요금표도 공개되어 있지 않다. 그래서 비용을 vCPU·시간으로 계산하고, 단가 P(원/vCPU·시간)를 곱하면 금액이 되도록 정리했다.
 
 | 항목 | 값 | 근거 |
 |---|---|---|
 | 상시 자원 | 8 vCPU (VM 4대) | Terraform |
-| 제출 1건 채점 비용 | 0.95 CPU초 (실측) | 램프 피크 구간 go-judge CPU ÷ 판정 수 |
-| 90분 시험 100명(평균 0.5건/초, 2,700건) 채점 CPU | 약 43 CPU분 = 0.71 vCPU·시간 (계산) | 2,700 × 0.95초 |
-| 같은 시험의 클러스터 점유 | 8 vCPU × 1.5시간 = 12 vCPU·시간 | 시험 시간만 켤 때 |
-| 채점 비용 비중 | 약 6% | 나머지는 플랫폼·여유분. 시험이 없을 때는 KEDA가 워커를 1개로 줄인다 |
+| 제출 1건 채점 비용 | 0.95 CPU초 | 실측 (7장) |
+| 시험 1회(100명, 90분, 2,700건) 채점 CPU | 약 43 CPU분 = 0.71 vCPU·시간 | 2,700 × 0.95초 (계산) |
+| 시험 1회 클러스터 점유 | 8 vCPU × 1.5시간 = 12 vCPU·시간 | 시험 시간만 켤 때 |
+| 응시자 1명당 시험 1회 | 0.12 vCPU·시간 (채점만 보면 0.007) | 12 ÷ 100 (계산) |
 
-비용 효율 조치: 큐 기반이라 평균 부하에 맞춰 두고 피크는 KEDA로 흡수, 시험 시간에만 `worker.keda.min=3`, 모니터링을 컨트롤 노드에 모아 워커 노드를 채점에 씀, 볼륨을 새로 만들지 않음. 다음 단계로 시험이 없을 때 `worker_size = 1`로 줄이는 Terraform 일정(사람 apply)을 둔다.
-
-## 5. 보안
-
-| 계층 | 조치 | 확인 |
+| 운영 방식 (월, 30일) | vCPU·시간 | 월 비용 |
 |---|---|---|
-| 샌드박스 | go-judge: cgroup v2 CPU·메모리·프로세스 수 제한, 별도 네트워크 네임스페이스(외부 NIC 없음), 읽기 전용 바인드 마운트, tmpfs 작업 폴더, seccomp | S4 결과표 |
-| 파드 | worker·api는 비루트(10001), 읽기 전용 루트, capabilities 전부 제거, seccomp RuntimeDefault, 서비스 계정 토큰 미마운트. go-judge만 privileged이고 127.0.0.1에만 연다 | Helm 차트 |
-| 네트워크 | NetworkPolicy: 앱 egress는 Valkey·DB·DNS만, 워커 ingress는 모니터링만, Valkey ingress는 앱·KEDA만 | `config/deploy/judge/templates/networkpolicy.yaml` |
-| 입력 | 언어 화이트리스트, 문제 id 확인, 소스 64KB 제한, 결과 출력 1MB 제한 | S4 결과표 |
-| 시크릿 | DB 비밀번호는 CNPG가 만든 Secret에서 env로만 주입. tfvars·kubeconfig·tfstate는 커밋 안 함, pre-commit gitleaks | `evidence/static-analysis/` |
+| 8 vCPU를 계속 켜 둠 | 8 × 720 = 5,760 | 5,760 × P |
+| 평소 control 1 + worker 1(4 vCPU), 시험(주 1회, 2시간)만 worker 3 | 4 × 720 + 4 × 2 × 4 = 2,912 | 2,912 × P (약 49% 절감, 계산) |
 
-정적 분석 결과는 `evidence/static-analysis/`(`scripts/check.sh`).
+계산해 보면 채점에 실제로 쓰는 CPU는 클러스터 점유의 약 6%다. 나머지는 플랫폼(모니터링·운영자·DB)과 피크 대비 여유분이다. 따라서 비용을 줄이는 가장 큰 방법은 채점을 빠르게 하는 것이 아니라 **시험이 없을 때 노드를 줄이는 것**이다. 지금은 KEDA가 파드만 줄이고 노드 수는 고정이므로, 시험 일정에 맞춰 사람이 `worker_size`를 바꿔 apply 하는 방식을 다음 단계로 둔다.
 
-남은 위험: go-judge 컨테이너가 privileged라 샌드박스 탈출 취약점이 있으면 노드 권한까지 간다. 워커 노드를 채점 전용으로 두고(데이터 파드 분리), 다음 단계로 gVisor 같은 추가 격리를 검토한다.
+### 차별점과 규모가 커질 때
 
-## 6. 시나리오
+- 큐 기반 접수: 마감 몰림에도 접수 p95가 20ms대로 유지된다. 큐가 완충 역할을 하므로 채점 자원은 평균 부하에 맞추고 피크는 조금 늦게라도 처리한다.
+- 멱등 제출: 노드 장애 중에도 유실 0건. 응시자는 "제출이 됐는지" 걱정하지 않아도 된다.
+- 비용 모델: 실측 0.95 CPU초로 "응시자 수 × 제출 빈도 → 필요한 vCPU"를 바로 계산할 수 있다. 예를 들어 100명 시험 피크 1.5건/초는 약 1.4 vCPU, 500명이면 약 7 vCPU다(계산).
 
-### S1: 채점 노드(worker VM) 정지
-
-워커 VM 1대(judge-api 1 + judge-worker 1, DB·Valkey 없음)를 시험 부하(제출 1건/초, 10분) 중 강제 정지했다. 원문 `scenarios/S1/postmortem.md`, 그래프 `evidence/S1/`.
-
-| 지표 | 개선 전 | 개선 후 |
+| 규모 | 바뀌는 점 | 위험 |
 |---|---|---|
-| 제출 유실 (접수됐는데 판정 안 됨) | 0 / 569 | 0 / 569 |
-| 클라이언트가 접수 포기 | 0 | 0 (1차 1건 → 재시도 백오프로 0) |
-| 감지 지연 | 3초 | 4초 |
-| 접수 정상화(완화) | 51초 | 52초 |
-| 용량 복구(파드 재배치) | 5분 19초, VM 재시작 후에야 | **1분 32초**, VM이 꺼진 채 다른 노드로 |
-| 채점 완료 최대 (k6) | 35.4초 | 18.1초 |
+| 응시자 500명 | 채점 약 7 vCPU → 워커 노드 증설, 한도 증설 필요 | 노드 수 고정이면 큐가 길어짐 |
+| 여러 학교 동시 시험 | DB·Valkey 복제, 학교별 네임스페이스 분리 | 현재 DB·Valkey SPOF가 전체 장애로 이어짐 |
+| 상용 서비스 | 문제·테스트케이스 저장소와 출제자 화면 | privileged 샌드박스의 탈출 위험이 커짐 |
 
-조치: `tolerationSeconds: 30`, 멱등 제출 + 지수 백오프 재시도, 네이티브 사이드카. 접수 정상화(약 50초)는 쿠버네티스의 노드 장애 감지(약 55초)에 묶여 줄지 않았고, CKS에서는 이 값을 바꿀 수 없어 클라이언트 재시도로 흡수했다.
+## 12. 결론 및 고찰
 
-### S4: 악성 제출
+### 구현 결과
 
-공격 15종(포크·메모리·출력·디스크 폭탄, 무한 루프, sleep, 외부·클러스터 네트워크, 서비스계정 토큰·`/etc/shadow` 읽기, `/usr` 덮어쓰기, 컴파일 폭탄 2종)과 입력 제한 2종, 대조군 1건을 동시에 넣었다. 원문 `scenarios/S4/postmortem.md`.
+접수와 채점을 큐로 나누고, 판정을 저장한 뒤에만 큐에서 지우도록 만들었다. 그 결과 설계 피크의 2배(3건/초)에서도 접수 p95 24.4ms, 채점 완료 p95 3.66초 이하로 모든 SLO를 지켰다. 채점 노드를 강제로 꺼도 세 번 모두 접수한 제출 569건을 하나도 잃지 않았고, 파드 재배치는 5분 19초에서 1분 32초로 줄었다. 악성 제출 15종은 모두 샌드박스에서 막혔으며, 이 과정에서 제출 코드가 root로 돌던 문제를 찾아 고쳤다.
 
-- 공격 15종 모두 TLE·MLE·RE·CE로 끝났고, 입력 제한은 413·400. 대조군은 AC, 파드 재시작 0, `/healthz` 정상.
-- 발견: 제출 코드가 샌드박스 안에서 uid 0(바깥 root에 매핑, capability 0)으로 돌았다 → go-judge `container-cred-start=10000`으로 비루트(바깥 uid 10001) 실행. 재시험 결과 동일.
+측정하면서 설계만 보고는 몰랐던 문제를 세 번 찾았다. 워커를 줄일 때 사이드카가 먼저 죽는 문제, 노드 장애 감지보다 짧은 재시도, root로 실행되는 제출 코드다. 셋 다 그래프의 이상한 값 하나에서 시작해 DB와 로그로 원인을 좁혔다. 수치를 두 곳 이상에서 맞춰 보는 습관이 없었다면 그냥 넘어갔을 값이다.
 
-## 7. AI 활용
-
-| 맡긴 일 | 사람이 한 일 |
-|---|---|
-| 앱·차트·스크립트 초안, 실행·측정 자동화, 결과 정리 | 설계 우선순위 결정, Terraform apply, 한도 증설 요청, 결과 검토 |
-
-AI가 틀린 사례는 `ai-log.md`에 날짜·검증 방법과 함께 모두 남겼다. 대표 사례:
-
-1. uvicorn 다중 프로세스 때문에 API 지표가 부풀려짐 → k6 요청 수와 PromQL을 대조해 발견.
-2. go-judge를 일반 사이드카로 둬 축소 때 제출이 30초 늦게 재처리 → 그래프의 p95 급등을 DB `attempts`로 추적.
-3. S1 스크립트가 부하가 끝난 뒤 장애를 주입 → timeline과 k6 시작 시각이 10분 차이 나는 것을 보고 발견, 결과 폐기 후 재실행.
-4. KEDA 최신판이 클러스터 버전(1.32)을 지원하지 않음 → 설치 경고와 지원 표로 확인.
-
-검증 원칙: AI가 낸 수치는 k6 요약 JSON, Prometheus, DB 조회 중 두 곳 이상과 맞춰 본 뒤에만 보고서에 쓴다.
-
-## 8. 창의·상용화
-
-- 큐 기반 채점: 접수(빠름)와 채점(느림)을 분리해 마감 몰림에도 접수 p95가 20ms대로 유지된다. 큐가 버퍼라 채점 자원은 평균 부하에 맞추고 피크는 늦게라도 처리한다.
-- 멱등 제출: 클라이언트 UUID + `ON CONFLICT`로 재시도해도 한 건. 노드 장애 중에도 유실 0.
-- 결과 캐시: 응시자 폴링(최대 100 RPS)을 DB가 아니라 Valkey가 받는다.
-- 비용 모델: 제출 1건 0.95 CPU초 실측값으로 "응시자 수 × 제출 빈도 → 필요한 vCPU"를 계산할 수 있다. 예: 100명 시험 피크 1.5건/초 → 약 1.4 vCPU, 500명이면 약 7 vCPU(계산값).
-- 상용화 시: 학교·학원 단위 SaaS. 시험 일정에 맞춰 Terraform으로 노드를 늘렸다 줄이는 "시험 모드"를 상품화.
-
-## 9. 한계와 다음 단계
+### 한계와 개선 방향성
 
 | 한계 | 다음 단계 |
 |---|---|
-| Valkey·PostgreSQL이 1개(SPOF), 노드 로컬 디스크 | 증설 후 CNPG `instances: 2`, Valkey 복제 + Sentinel, CSI 볼륨 |
-| DB 백업이 논리 백업(5분)이라 PITR 불가 | 오브젝트 스토리지가 생기면 CNPG WAL 아카이브 |
-| 문제·테스트케이스가 이미지에 들어 있음 | 문제 저장소(DB·오브젝트 스토리지)와 출제자 API |
-| 노드 수는 고정(KEDA는 파드만 늘림) | CKS 자동 확장 또는 시험 일정 기반 Terraform |
-| go-judge privileged | gVisor/Kata 등 추가 격리, 채점 전용 노드 풀 |
-| 웹 화면 없음(API·Swagger만) | 응시자용 웹 프런트엔드 |
+| Valkey·PostgreSQL이 하나씩(SPOF)이고 노드 로컬 디스크 | 한도 증설 후 CloudNativePG `instances: 2`, Valkey 복제 + Sentinel, CSI 볼륨 |
+| 노드 장애 감지(약 55초) 동안 일부 요청 실패 | 앞단 로드밸런서의 능동 헬스체크로 감지 시간 단축 |
+| DB 백업이 5분 논리 백업이라 특정 시점 복구 불가 | 오브젝트 스토리지가 생기면 WAL 아카이브(PITR) |
+| 노드 수 고정 (KEDA는 파드만 늘림) | 시험 일정에 맞춘 Terraform 노드 조정 |
+| go-judge privileged | gVisor·Kata 같은 추가 격리, 채점 전용 노드 풀 |
+| 결과 조회 100 RPS 부하는 따로 측정하지 않음 | 폴링 전용 부하 테스트 추가 |
+| destroy 후 재생성 미실시 | 마지막에 사람이 실행하고 6장에 결과 기록 |
+
+## 13. 참고 문헌
+
+- criyle, go-judge v1.14.2. github.com/criyle/go-judge
+- Kubernetes Documentation, Taints and Tolerations · Sidecar Containers. kubernetes.io/docs
+- KEDA, Redis Streams Scaler. keda.sh/docs/2.18/scalers/redis-streams
+- CloudNativePG Documentation. cloudnative-pg.io/documentation
+- Valkey Documentation, Streams (XREADGROUP, XACK, XAUTOCLAIM). valkey.io/topics/streams-intro
+- Grafana Labs, k6 Documentation. grafana.com/docs/k6
+- Open Policy Agent, Conftest. conftest.dev
+- Aqua Security, Trivy. trivy.dev
+- 단국대학교 인프라 설계 및 구축 강의 자료 W4 · W9~W14 (2026학년도 2학기)
+
+사용한 오픈소스의 버전과 라이선스는 `THIRD_PARTY.md`에 정리했다.

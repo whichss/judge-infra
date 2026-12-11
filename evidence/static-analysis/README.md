@@ -8,6 +8,7 @@
 | tflint | Terraform | 미실행: Homebrew에서 설치되지 않음 | - |
 | Trivy config | `terraform/` | 잘못된 설정 0건 | `trivy-config.txt` |
 | Trivy config | `app/`(Dockerfile), `config/`(Helm 차트·매니페스트) | 보강 전 HIGH 9건 → 보강 후 HIGH 4건, MEDIUM 7건(아래 수용 항목) | `trivy-app-config.txt` |
+| conftest (OPA, `policy/`) | Terraform, Helm 렌더링 결과, 플랫폼 매니페스트 | Terraform 5개 · 쿠버네티스 108개 규칙 통과. 일부러 어긴 예시(`policy/bad/`)는 9건 모두 걸러짐. 처음 실행 때 Valkey 토큰 자동 마운트 1건 발견 → 수정 | `conftest.txt` |
 | gitleaks | 저장소 전체(커밋 이력 포함) | 유출 0건 | `gitleaks.txt` |
 
 ## Trivy 지적과 처리

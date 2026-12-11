@@ -1,0 +1,20 @@
+== conftest terraform/10-cluster
+
+5 tests, 5 passed, 0 warnings, 0 failures, 0 exceptions
+== conftest Helm 차트 + 플랫폼
+
+108 tests, 108 passed, 0 warnings, 0 failures, 0 exceptions
+== conftest 위반 예시(실패해야 정상)
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api/api: latest 태그 금지
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api/api: memory limit이 없다
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api/api: privileged는 go-judge만 허용
+FAIL - policy/bad/bad-deploy.yaml - main - bad-api: automountServiceAccountToken: false가 아니다
+
+6 tests, 2 passed, 0 warnings, 4 failures, 0 exceptions
+FAIL - Combined - main - api_key 변수는 sensitive = true 여야 한다
+FAIL - Combined - main - cloudstack_kubernetes_cluster에 description이 없다
+FAIL - Combined - main - service_offering_name 기본값은 Medium이어야 한다 (현재 Large)
+FAIL - Combined - main - worker_size 기본값 9: control 1 + worker 3이 한도(8 vCPU)다
+FAIL - Combined - main - worker_size 변수에 validation이 없다
+
+5 tests, 0 passed, 0 warnings, 5 failures, 0 exceptions

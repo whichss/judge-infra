@@ -513,16 +513,16 @@ Enforcing CPU limits prevents DoS via resource exhaustion.
 
 See https://avd.aquasec.com/misconfig/ksv-0011
 ────────────────────────────────────────
- platform/valkey.yaml:53-60
+ platform/valkey.yaml:54-61
 ────────────────────────────────────────
-  53 ┌         - name: exporter
-  54 │           image: oliver006/redis_exporter:v1.80.1
-  55 │           env:
-  56 │             - { name: REDIS_ADDR, value: "redis://valkey:6379" }
-  57 │             - { name: REDIS_EXPORTER_CHECK_STREAMS, value: "judge:submissions" }
-  58 │           ports: [{ containerPort: 9121, name: metrics }]
-  59 │           resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
-  60 └           securityContext: { runAsNonRoot: true, runAsUser: 59000, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  54 ┌         - name: exporter
+  55 │           image: oliver006/redis_exporter:v1.80.1
+  56 │           env:
+  57 │             - { name: REDIS_ADDR, value: "redis://valkey:6379" }
+  58 │             - { name: REDIS_EXPORTER_CHECK_STREAMS, value: "judge:submissions" }
+  59 │           ports: [{ containerPort: 9121, name: metrics }]
+  60 │           resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+  61 └           securityContext: { runAsNonRoot: true, runAsUser: 59000, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
 ────────────────────────────────────────
 
 
@@ -532,17 +532,17 @@ Enforcing CPU limits prevents DoS via resource exhaustion.
 
 See https://avd.aquasec.com/misconfig/ksv-0011
 ────────────────────────────────────────
- platform/valkey.yaml:21-29
+ platform/valkey.yaml:22-30
 ────────────────────────────────────────
-  21 ┌         - name: valkey
-  22 │           image: valkey/valkey:9.0.1
-  23 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
-  24 │           ports: [{ containerPort: 6379, name: redis }]
-  25 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
-  26 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
-  27 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
-  28 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
-  29 └           volumeMounts: [{ name: data, mountPath: /data }]
+  22 ┌         - name: valkey
+  23 │           image: valkey/valkey:9.0.1
+  24 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
+  25 │           ports: [{ containerPort: 6379, name: redis }]
+  26 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
+  27 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
+  28 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
+  29 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  30 └           volumeMounts: [{ name: data, mountPath: /data }]
 ────────────────────────────────────────
 
 
@@ -552,17 +552,17 @@ Force the container to run with user ID > 10000 to avoid conflicts with the host
 
 See https://avd.aquasec.com/misconfig/ksv-0020
 ────────────────────────────────────────
- platform/valkey.yaml:21-29
+ platform/valkey.yaml:22-30
 ────────────────────────────────────────
-  21 ┌         - name: valkey
-  22 │           image: valkey/valkey:9.0.1
-  23 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
-  24 │           ports: [{ containerPort: 6379, name: redis }]
-  25 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
-  26 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
-  27 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
-  28 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
-  29 └           volumeMounts: [{ name: data, mountPath: /data }]
+  22 ┌         - name: valkey
+  23 │           image: valkey/valkey:9.0.1
+  24 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
+  25 │           ports: [{ containerPort: 6379, name: redis }]
+  26 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
+  27 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
+  28 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
+  29 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  30 └           volumeMounts: [{ name: data, mountPath: /data }]
 ────────────────────────────────────────
 
 
@@ -572,17 +572,17 @@ Force the container to run with group ID > 10000 to avoid conflicts with the hos
 
 See https://avd.aquasec.com/misconfig/ksv-0021
 ────────────────────────────────────────
- platform/valkey.yaml:21-29
+ platform/valkey.yaml:22-30
 ────────────────────────────────────────
-  21 ┌         - name: valkey
-  22 │           image: valkey/valkey:9.0.1
-  23 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
-  24 │           ports: [{ containerPort: 6379, name: redis }]
-  25 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
-  26 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
-  27 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
-  28 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
-  29 └           volumeMounts: [{ name: data, mountPath: /data }]
+  22 ┌         - name: valkey
+  23 │           image: valkey/valkey:9.0.1
+  24 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
+  25 │           ports: [{ containerPort: 6379, name: redis }]
+  26 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
+  27 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
+  28 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
+  29 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  30 └           volumeMounts: [{ name: data, mountPath: /data }]
 ────────────────────────────────────────
 
 
@@ -592,16 +592,16 @@ Ensure that all containers use images only from trusted registry domains.
 
 See https://avd.aquasec.com/misconfig/ksv-0125
 ────────────────────────────────────────
- platform/valkey.yaml:53-60
+ platform/valkey.yaml:54-61
 ────────────────────────────────────────
-  53 ┌         - name: exporter
-  54 │           image: oliver006/redis_exporter:v1.80.1
-  55 │           env:
-  56 │             - { name: REDIS_ADDR, value: "redis://valkey:6379" }
-  57 │             - { name: REDIS_EXPORTER_CHECK_STREAMS, value: "judge:submissions" }
-  58 │           ports: [{ containerPort: 9121, name: metrics }]
-  59 │           resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
-  60 └           securityContext: { runAsNonRoot: true, runAsUser: 59000, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  54 ┌         - name: exporter
+  55 │           image: oliver006/redis_exporter:v1.80.1
+  56 │           env:
+  57 │             - { name: REDIS_ADDR, value: "redis://valkey:6379" }
+  58 │             - { name: REDIS_EXPORTER_CHECK_STREAMS, value: "judge:submissions" }
+  59 │           ports: [{ containerPort: 9121, name: metrics }]
+  60 │           resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+  61 └           securityContext: { runAsNonRoot: true, runAsUser: 59000, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
 ────────────────────────────────────────
 
 
@@ -611,17 +611,17 @@ Ensure that all containers use images only from trusted registry domains.
 
 See https://avd.aquasec.com/misconfig/ksv-0125
 ────────────────────────────────────────
- platform/valkey.yaml:21-29
+ platform/valkey.yaml:22-30
 ────────────────────────────────────────
-  21 ┌         - name: valkey
-  22 │           image: valkey/valkey:9.0.1
-  23 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
-  24 │           ports: [{ containerPort: 6379, name: redis }]
-  25 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
-  26 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
-  27 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
-  28 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
-  29 └           volumeMounts: [{ name: data, mountPath: /data }]
+  22 ┌         - name: valkey
+  23 │           image: valkey/valkey:9.0.1
+  24 │           args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
+  25 │           ports: [{ containerPort: 6379, name: redis }]
+  26 │           readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
+  27 │           livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
+  28 │           resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
+  29 │           securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+  30 └           volumeMounts: [{ name: data, mountPath: /data }]
 ────────────────────────────────────────
 
 

@@ -1,0 +1,13 @@
+# 일부러 정책을 어기는 예시. conftest가 막는지 확인하는 용도이며 배포하지 않는다.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: bad-api }
+spec:
+  selector: { matchLabels: { app: bad } }
+  template:
+    metadata: { labels: { app: bad } }
+    spec:
+      containers:
+        - name: api
+          image: judge/api:latest
+          securityContext: { privileged: true }

@@ -16,6 +16,7 @@ spec:
   template:
     metadata: { labels: { app: valkey } }
     spec:
+      automountServiceAccountToken: false
       securityContext: { runAsUser: 999, runAsGroup: 999, fsGroup: 999, runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: valkey

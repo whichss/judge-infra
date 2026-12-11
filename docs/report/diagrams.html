@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<!-- 보고서 그림 원본. scripts/build-report.js가 각 <figure>를 PNG로 저장한다. -->
+<style>
+  body { margin: 0; font-family: Pretendard, "Apple SD Gothic Neo", sans-serif; background: #fff; }
+  .fig { width: 1400px; padding: 28px; box-sizing: border-box; background:
+      linear-gradient(#eef2f7 1px, transparent 1px) 0 0/28px 28px,
+      linear-gradient(90deg, #eef2f7 1px, transparent 1px) 0 0/28px 28px, #fbfcfe; margin-bottom: 40px; }
+  svg text { font-family: Pretendard, "Apple SD Gothic Neo", sans-serif; }
+  .t { font-size: 17px; font-weight: 700; fill: #1f2937; }
+  .s { font-size: 13.5px; fill: #4b5563; }
+  .z { font-size: 15px; font-weight: 700; }
+  .mono { font-family: Menlo, monospace; font-size: 12.5px; fill: #374151; }
+</style></head><body>
+
+<!-- 그림 1. 전체 구성 -->
+<div class="fig" id="architecture">
+<svg width="1344" height="820" viewBox="0 0 1344 820" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#2563eb"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#0f766e"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#b45309"/></marker>
+  </defs>
+  <!-- 표현 계층 -->
+  <rect x="10" y="10" width="230" height="700" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-dasharray="6 4"/>
+  <text x="26" y="38" class="z" fill="#475569">표현 계층</text>
+  <rect x="30" y="250" width="190" height="110" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="48" y="282" class="t">응시자 · k6</text>
+  <text x="48" y="306" class="s">VPN 안에서 접속</text>
+  <text x="48" y="328" class="s">제출 · 결과 폴링(1초)</text>
+  <rect x="30" y="420" width="190" height="90" rx="10" fill="#fff" stroke="#64748b"/>
+  <text x="48" y="452" class="t">운영자</text>
+  <text x="48" y="476" class="s">Grafana · Prometheus</text>
+
+  <!-- 클러스터 -->
+  <rect x="270" y="10" width="1064" height="700" rx="12" fill="#f1f5fb" stroke="#60a5fa"/>
+  <text x="290" y="38" class="z" fill="#1d4ed8">Solid Cloud CKS 클러스터 · Kubernetes 1.32 · Medium 4대 = 8 vCPU / 16GiB (Terraform)</text>
+
+  <!-- 컨트롤 노드 -->
+  <rect x="290" y="60" width="1024" height="110" rx="10" fill="#fff" stroke="#93c5fd"/>
+  <text x="308" y="88" class="t">컨트롤 노드 (control-plane)</text>
+  <text x="308" y="112" class="s">kube-prometheus-stack (Prometheus :30090 · Grafana :30300) · KEDA · CloudNativePG 운영자 · metrics-server · k6 Job</text>
+  <text x="308" y="136" class="s">워커 장애와 관측을 분리하려고 모니터링·운영자를 여기에 모았다</text>
+
+  <!-- 애플리케이션 계층 -->
+  <rect x="290" y="190" width="600" height="300" rx="10" fill="#fff" stroke="#93c5fd"/>
+  <text x="308" y="218" class="z" fill="#1d4ed8">애플리케이션 계층 (워커 노드 3대에 분산)</text>
+  <rect x="310" y="240" width="250" height="110" rx="10" fill="#eff6ff" stroke="#3b82f6"/>
+  <text x="326" y="270" class="t">judge-api × 2~6</text>
+  <text x="326" y="294" class="s">FastAPI · NodePort 30080</text>
+  <text x="326" y="316" class="s">HPA(CPU 70%) · PDB</text>
+  <text x="326" y="338" class="s">멱등 접수 · 결과 캐시 조회</text>
+  <rect x="620" y="240" width="250" height="230" rx="10" fill="#eff6ff" stroke="#3b82f6"/>
+  <text x="636" y="270" class="t">judge-worker × 1~6</text>
+  <text x="636" y="294" class="s">KEDA: 큐 lag 3건당 1개</text>
+  <text x="636" y="316" class="s">판정 저장 뒤 XACK</text>
+  <text x="636" y="338" class="s">30초 넘으면 XAUTOCLAIM</text>
+  <rect x="640" y="360" width="210" height="92" rx="8" fill="#fff" stroke="#6366f1"/>
+  <text x="654" y="386" class="t">go-judge 사이드카</text>
+  <text x="654" y="408" class="s">127.0.0.1:5050 · cgroup v2</text>
+  <text x="654" y="430" class="s">NIC 없음 · 비루트 uid</text>
+  <text x="310" y="420" class="s">파드 보안: 비루트 · 읽기 전용 루트</text>
+  <text x="310" y="442" class="s">capabilities 제거 · seccomp</text>
+  <text x="310" y="464" class="s">tolerationSeconds 30 (노드 장애)</text>
+
+  <!-- 데이터 계층 -->
+  <rect x="910" y="190" width="404" height="500" rx="10" fill="#fff" stroke="#93c5fd"/>
+  <text x="928" y="218" class="z" fill="#0f766e">데이터 계층</text>
+  <rect x="930" y="240" width="364" height="110" rx="10" fill="#f0fdfa" stroke="#14b8a6"/>
+  <text x="946" y="270" class="t">Valkey 9 (StatefulSet 1)</text>
+  <text x="946" y="294" class="s">Stream judge:submissions · 소비자 그룹 judges</text>
+  <text x="946" y="316" class="s">결과 캐시 10분 · AOF everysec</text>
+  <text x="946" y="338" class="s">redis_exporter → Prometheus</text>
+  <rect x="930" y="380" width="364" height="110" rx="10" fill="#f0fdfa" stroke="#14b8a6"/>
+  <text x="946" y="410" class="t">PostgreSQL 17 (CloudNativePG)</text>
+  <text x="946" y="434" class="s">submissions 테이블 · 제출 원본과 판정</text>
+  <text x="946" y="456" class="s">비밀번호는 운영자가 만든 Secret</text>
+  <rect x="930" y="520" width="364" height="100" rx="10" fill="#f0fdfa" stroke="#14b8a6"/>
+  <text x="946" y="550" class="t">백업 PVC (다른 노드)</text>
+  <text x="946" y="574" class="s">CronJob 5분마다 pg_dump · 12개 보관</text>
+  <text x="946" y="596" class="s">복원 실측 RTO 31초</text>
+
+  <!-- 네트워크 정책 -->
+  <rect x="290" y="510" width="600" height="180" rx="10" fill="#fff" stroke="#93c5fd"/>
+  <text x="308" y="538" class="z" fill="#b45309">NetworkPolicy (필요한 경로만 허용)</text>
+  <text x="308" y="566" class="s">• judge-worker ingress: 모니터링 네임스페이스(지표 9100)만</text>
+  <text x="308" y="590" class="s">• 앱 egress: Valkey 6379 · PostgreSQL 5432 · DNS만</text>
+  <text x="308" y="614" class="s">• Valkey ingress: 앱 · KEDA · exporter · k6만</text>
+  <text x="308" y="638" class="s">• 샌드박스(go-judge 안의 제출 코드): 네트워크 네임스페이스 분리, 외부·클러스터 접속 불가</text>
+  <text x="308" y="662" class="s">• 서비스 계정 토큰 미마운트 (Policy as Code로 검사)</text>
+
+  <!-- 화살표 -->
+  <path d="M220 290 L305 290" stroke="#2563eb" stroke-width="2.5" fill="none" marker-end="url(#ab)"/>
+  <text x="228" y="280" class="mono">HTTP</text>
+  <path d="M435 240 L435 181 L1000 181 L1000 234" stroke="#0f766e" stroke-width="2.5" fill="none" marker-end="url(#ag)"/>
+  <text x="560" y="176" class="mono">① INSERT(PostgreSQL) · ② XADD(Valkey)</text>
+  <path d="M870 290 L925 290" stroke="#0f766e" stroke-width="2.5" fill="none" marker-end="url(#ag)"/>
+  <path d="M870 420 L925 425" stroke="#0f766e" stroke-width="2.5" fill="none" marker-end="url(#ag)"/>
+  <text x="862" y="410" class="mono">판정</text>
+  <path d="M745 350 L745 358" stroke="#2563eb" stroke-width="2.5" fill="none" marker-end="url(#ab)"/>
+  <path d="M1112 490 L1112 515" stroke="#b45309" stroke-width="2.5" stroke-dasharray="6 4" fill="none" marker-end="url(#ao)"/>
+  <path d="M220 465 L255 465 L255 115 L286 115" stroke="#b45309" stroke-width="2.5" stroke-dasharray="6 4" fill="none" marker-end="url(#ao)"/>
+
+  <!-- 범례 -->
+  <line x1="300" y1="760" x2="350" y2="760" stroke="#2563eb" stroke-width="2.5" marker-end="url(#ab)"/><text x="360" y="765" class="s">요청 처리</text>
+  <line x1="470" y1="760" x2="520" y2="760" stroke="#0f766e" stroke-width="2.5" marker-end="url(#ag)"/><text x="530" y="765" class="s">데이터 저장 · 큐</text>
+  <line x1="680" y1="760" x2="730" y2="760" stroke="#b45309" stroke-width="2.5" stroke-dasharray="6 4" marker-end="url(#ao)"/><text x="740" y="765" class="s">운영 · 백업</text>
+  <text x="300" y="800" class="s">IP는 표시하지 않았다. 접속은 VPN 안에서 노드 IP:NodePort로 한다.</text>
+</svg></div>
+
+<!-- 그림 2. 요청 처리 흐름 -->
+<div class="fig" id="request-flow">
+<svg width="1344" height="640" viewBox="0 0 1344 640" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#334155"/></marker>
+  <marker id="mr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#dc2626"/></marker></defs>
+  <g class="t">
+    <rect x="20" y="10" width="170" height="44" rx="8" fill="#fff" stroke="#64748b"/><text x="56" y="39">응시자(k6)</text>
+    <rect x="270" y="10" width="170" height="44" rx="8" fill="#eff6ff" stroke="#3b82f6"/><text x="316" y="39">judge-api</text>
+    <rect x="520" y="10" width="170" height="44" rx="8" fill="#f0fdfa" stroke="#14b8a6"/><text x="560" y="39">PostgreSQL</text>
+    <rect x="770" y="10" width="170" height="44" rx="8" fill="#f0fdfa" stroke="#14b8a6"/><text x="820" y="39">Valkey</text>
+    <rect x="1020" y="10" width="140" height="44" rx="8" fill="#eff6ff" stroke="#3b82f6"/><text x="1050" y="39">worker</text>
+    <rect x="1190" y="10" width="140" height="44" rx="8" fill="#eef2ff" stroke="#6366f1"/><text x="1210" y="39">go-judge</text>
+  </g>
+  <g stroke="#cbd5e1" stroke-width="2" stroke-dasharray="4 4">
+    <line x1="105" y1="54" x2="105" y2="620"/><line x1="355" y1="54" x2="355" y2="620"/><line x1="605" y1="54" x2="605" y2="620"/>
+    <line x1="855" y1="54" x2="855" y2="620"/><line x1="1090" y1="54" x2="1090" y2="620"/><line x1="1260" y1="54" x2="1260" y2="620"/>
+  </g>
+  <g stroke="#334155" stroke-width="2" fill="none" marker-end="url(#m)">
+    <line x1="105" y1="90" x2="350" y2="90"/><line x1="355" y1="130" x2="600" y2="130"/><line x1="355" y1="175" x2="850" y2="175"/>
+    <line x1="350" y1="215" x2="110" y2="215"/><line x1="855" y1="260" x2="1085" y2="260"/><line x1="1090" y1="300" x2="610" y2="300"/>
+    <line x1="1090" y1="345" x2="1255" y2="345"/><line x1="1255" y1="385" x2="1095" y2="385"/><line x1="1090" y1="425" x2="610" y2="425"/>
+    <line x1="1090" y1="465" x2="860" y2="465"/><line x1="1090" y1="505" x2="860" y2="505"/>
+    <line x1="105" y1="555" x2="350" y2="555"/><line x1="355" y1="585" x2="850" y2="585"/>
+  </g>
+  <g class="s">
+    <text x="118" y="82">POST /submissions (클라이언트 UUID)</text>
+    <text x="368" y="122">① INSERT … ON CONFLICT DO NOTHING (QUEUED)</text>
+    <text x="368" y="167">② XADD judge:submissions {id}</text>
+    <text x="118" y="207">202 접수 (중복이면 duplicate)</text>
+    <text x="868" y="252">③ XREADGROUP (소비자 그룹)</text>
+    <text x="620" y="292">④ UPDATE … WHERE status IN (QUEUED, JUDGING) → JUDGING</text>
+    <text x="1100" y="337">⑤ 컴파일·실행</text>
+    <text x="1100" y="377">판정·시간·메모리</text>
+    <text x="620" y="417">⑥ UPDATE status=DONE, verdict</text>
+    <text x="868" y="457">⑦ SET result:{id} (캐시 10분)</text>
+    <text x="868" y="497">⑧ XACK  ← 판정 저장 뒤에만</text>
+    <text x="118" y="547">GET /submissions/{id} (1초 폴링)</text>
+    <text x="368" y="577">캐시 → 없으면 DB</text>
+  </g>
+  <rect x="610" y="600" width="720" height="34" rx="6" fill="#fef2f2" stroke="#fca5a5"/>
+  <text x="624" y="622" class="s" fill="#991b1b">워커가 ⑧ 전에 죽으면: 메시지가 PEL에 남고 30초 뒤 다른 워커가 XAUTOCLAIM → ④부터 다시 (멱등)</text>
+</svg></div>
+
+<!-- 그림 3. 배포 흐름 -->
+<div class="fig" id="deploy-flow">
+<svg width="1344" height="380" viewBox="0 0 1344 380" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="d" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#334155"/></marker></defs>
+  <g>
+    <rect x="10" y="40" width="240" height="150" rx="10" fill="#fff7ed" stroke="#f59e0b"/>
+    <text x="26" y="70" class="t">① Terraform (사람)</text>
+    <text x="26" y="96" class="s">fmt · validate · plan</text>
+    <text x="26" y="118" class="s">conftest · trivy · gitleaks</text>
+    <text x="26" y="140" class="s">apply → CKS 클러스터</text>
+    <text x="26" y="162" class="mono">terraform/10-cluster</text>
+
+    <rect x="280" y="40" width="240" height="150" rx="10" fill="#fff" stroke="#64748b"/>
+    <text x="296" y="70" class="t">② 컨트롤 노드 준비</text>
+    <text x="296" y="96" class="s">kubectl 1.32.5 · helm 3.22</text>
+    <text x="296" y="118" class="s">docker-ce (이미지 빌드)</text>
+    <text x="296" y="162" class="mono">docs/runbook.md 3단계</text>
+
+    <rect x="550" y="40" width="240" height="150" rx="10" fill="#fff" stroke="#64748b"/>
+    <text x="566" y="70" class="t">③ 플랫폼 설치</text>
+    <text x="566" y="96" class="s">local-path · metrics-server</text>
+    <text x="566" y="118" class="s">Prometheus · KEDA · CNPG</text>
+    <text x="566" y="140" class="s">Valkey · DB · 백업 (버전 고정)</text>
+    <text x="566" y="162" class="mono">scripts/platform-install.sh</text>
+
+    <rect x="820" y="40" width="240" height="150" rx="10" fill="#fff" stroke="#64748b"/>
+    <text x="836" y="70" class="t">④ 이미지</text>
+    <text x="836" y="96" class="s">docker build (태그=커밋 해시)</text>
+    <text x="836" y="118" class="s">docker save → 워커 ctr import</text>
+    <text x="836" y="162" class="mono">scripts/build-images.sh</text>
+
+    <rect x="1090" y="40" width="240" height="150" rx="10" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="1106" y="70" class="t">⑤ 앱 배포</text>
+    <text x="1106" y="96" class="s">helm upgrade --install</text>
+    <text x="1106" y="118" class="s">--reset-values (값 재사용 방지)</text>
+    <text x="1106" y="162" class="mono">config/deploy/judge</text>
+  </g>
+  <g stroke="#334155" stroke-width="2.2" fill="none" marker-end="url(#d)">
+    <line x1="250" y1="115" x2="276" y2="115"/><line x1="520" y1="115" x2="546" y2="115"/><line x1="790" y1="115" x2="816" y2="115"/><line x1="1060" y1="115" x2="1086" y2="115"/>
+    <path d="M1210 190 L1210 250 L700 250 L700 266"/>
+  </g>
+  <rect x="440" y="270" width="520" height="90" rx="10" fill="#ecfdf5" stroke="#10b981"/>
+  <text x="456" y="300" class="t">⑥ 확인</text>
+  <text x="456" y="324" class="s">스모크(판정 6종) → k6 램프 → S1 · S4 · DB 복원</text>
+  <text x="456" y="346" class="mono">tests/smoke · tests/load · scenarios/</text>
+  <text x="10" y="24" class="s">커밋 전: pre-commit gitleaks.  apply·destroy는 사람이 승인하고 실행, 에이전트는 plan과 조회까지 (CLAUDE.md)</text>
+</svg></div>
+
+<!-- 그림 4. S1 대응 흐름 -->
+<div class="fig" id="s1-flow">
+<svg width="1344" height="430" viewBox="0 0 1344 430" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="#334155"/></marker></defs>
+  <line x1="30" y1="70" x2="1320" y2="70" stroke="#334155" stroke-width="2" marker-end="url(#k)"/>
+  <g class="mono">
+    <text x="30" y="56">0초</text><text x="150" y="56">+4초</text><text x="390" y="56">+52초</text><text x="520" y="56">+56초</text><text x="740" y="56">+86초(계산)</text><text x="1000" y="56">+92초</text>
+  </g>
+  <g>
+    <circle cx="36" cy="70" r="7" fill="#dc2626"/><circle cx="160" cy="70" r="7" fill="#f59e0b"/><circle cx="400" cy="70" r="7" fill="#10b981"/>
+    <circle cx="530" cy="70" r="7" fill="#f59e0b"/><circle cx="770" cy="70" r="7" fill="#3b82f6"/><circle cx="1010" cy="70" r="7" fill="#10b981"/>
+  </g>
+  <g>
+    <rect x="10" y="100" width="210" height="120" rx="10" fill="#fef2f2" stroke="#f87171"/>
+    <text x="24" y="128" class="t">주입</text><text x="24" y="152" class="s">워커 VM 강제 정지</text><text x="24" y="174" class="s">(api 1 · worker 1 탑재)</text><text x="24" y="196" class="s">CloudStack API</text>
+    <rect x="240" y="100" width="210" height="120" rx="10" fill="#fffbeb" stroke="#f59e0b"/>
+    <text x="254" y="128" class="t">감지</text><text x="254" y="152" class="s">/readyz 첫 실패</text><text x="254" y="174" class="s">k6 접수 실패 → 재시도</text><text x="254" y="196" class="s">1·2·4·8·16·32초 백오프</text>
+    <rect x="470" y="100" width="210" height="120" rx="10" fill="#ecfdf5" stroke="#10b981"/>
+    <text x="484" y="128" class="t">완화</text><text x="484" y="152" class="s">죽은 파드가 엔드포인트</text><text x="484" y="174" class="s">에서 빠짐 → 접수 정상</text><text x="484" y="196" class="s">(남은 api 1개가 처리)</text>
+    <rect x="700" y="100" width="210" height="120" rx="10" fill="#fffbeb" stroke="#f59e0b"/>
+    <text x="714" y="128" class="t">노드 NotReady</text><text x="714" y="152" class="s">taint unreachable</text><text x="714" y="174" class="s">tolerationSeconds 30</text><text x="714" y="196" class="s">(기본 300초)</text>
+    <rect x="930" y="100" width="210" height="120" rx="10" fill="#eff6ff" stroke="#3b82f6"/>
+    <text x="944" y="128" class="t">축출 · 재배치</text><text x="944" y="152" class="s">다른 노드에 새 파드</text><text x="944" y="174" class="s">미완료 메시지는</text><text x="944" y="196" class="s">XAUTOCLAIM으로 회수</text>
+    <rect x="1160" y="100" width="170" height="120" rx="10" fill="#ecfdf5" stroke="#10b981"/>
+    <text x="1174" y="128" class="t">복구</text><text x="1174" y="152" class="s">용량 원상</text><text x="1174" y="174" class="s">1분 32초</text><text x="1174" y="196" class="s">유실 0 / 569</text>
+  </g>
+  <g stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4">
+    <line x1="36" y1="77" x2="60" y2="100"/><line x1="160" y1="77" x2="300" y2="100"/><line x1="400" y1="77" x2="520" y2="100"/>
+    <line x1="530" y1="77" x2="760" y2="100"/><line x1="770" y1="77" x2="990" y2="100"/><line x1="1010" y1="77" x2="1200" y2="100"/>
+  </g>
+  <rect x="10" y="250" width="1320" height="160" rx="10" fill="#fff" stroke="#cbd5e1"/>
+  <text x="26" y="280" class="t">개선 전과 달라진 점</text>
+  <text x="26" y="308" class="s">• 개선 전: 파드가 죽은 노드에 300초 묶였고, VM을 다시 켠 뒤(+5분 19초)에야 용량이 돌아왔다.</text>
+  <text x="26" y="334" class="s">• 개선 후: tolerationSeconds 30으로 +1분 32초에 다른 노드로 옮겨졌다. 클라이언트 재시도를 백오프로 바꿔 접수 포기 1건 → 0건.</text>
+  <text x="26" y="360" class="s">• 그대로인 것: 노드 장애 감지(약 55초)는 CKS 컨트롤 플레인 설정이라 바꿀 수 없다. 그 사이 실패는 멱등 재시도로 흡수했다.</text>
+  <text x="26" y="386" class="s">시각은 개선 후 측정(2026-12-11 22:28:06 KST 주입) 기준이다.</text>
+</svg></div>
+</body></html>
