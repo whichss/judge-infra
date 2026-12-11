@@ -2,10 +2,12 @@
 
 단국대학교 인프라 설계 및 구축 최종 과제. Solid Cloud(Apache CloudStack) 위에 Terraform으로 Kubernetes 클러스터(CKS)를 만들고, 코드 제출을 큐로 받아 go-judge 샌드박스에서 채점한다.
 
+- 공개 저장소: https://github.com/whichss/judge-infra
+- 보고서: `docs/REPORT.md` (같은 내용의 PDF `docs/REPORT.pdf`는 제출 파일에 포함)
+- 시연 영상: 제출 파일의 `docs/demo/out/demo.mp4` (약 3분 50초). 만드는 방법은 `docs/demo/README.md`
+
 - 1순위: 성능·확장. 마감 직전 몰림에도 제출을 잃지 않고 정해진 시간 안에 채점한다.
 - 2순위: 비용 효율. 안 쓸 때 채점 파드를 줄이고, 같은 vCPU로 더 많이 채점한다.
-
-공개 저장소: https://github.com/whichss/judge-infra
 
 ## 구성도
 
@@ -63,16 +65,17 @@ flowchart LR
 
 | 경로 | 내용 |
 |---|---|
-| `docs/` | `REPORT.md`, `REPORT.pdf`, 실행 순서 `runbook.md` |
-| `terraform/` | 인프라 코드(`10-cluster`, `30-loadgen`)와 정책 파일(`.tflint.hcl`) |
-| `app/` | 접수 API(judge-api), 채점 워커(judge-worker) |
-| `config/` | 서버 설정: `platform/`(모니터링·KEDA·CloudNativePG·Valkey 값), `deploy/`(앱 Helm 차트, NetworkPolicy) |
-| `tests/` | 부하 테스트: `load/`(k6 스크립트), `results/`(결과) |
-| `scenarios/` | 시나리오별 기록: `S1/`, `S4/`, 포스트모템 양식 |
-| `evidence/` | 캡처(IP·키·계정 정보 가림), 정적 분석 결과 `static-analysis/` |
-| `scripts/` | 점검 스크립트, git 훅 설치 |
-| `ai-log.md` | AI 활용 기록 |
-| `THIRD_PARTY.md` | 서드파티 라이선스 고지 |
+| `docs/` | `REPORT.md`(보고서), `runbook.md`(실행 순서), `report/`(PDF 서식·그림 원본), `demo/`(시연 영상 만들기) |
+| `terraform/` | 인프라 코드: `10-cluster`(CKS 클러스터), `30-loadgen`(부하 VM, 이번에는 미사용) |
+| `policy/` | Policy as Code(conftest/OPA): `terraform/`, `k8s/` 규칙과 일부러 어긴 예시 `bad/` |
+| `app/` | 접수 API(judge-api), 채점 워커(judge-worker), 샌드박스 이미지(go-judge) |
+| `config/` | `platform/`(모니터링·KEDA·CloudNativePG·Valkey·백업), `deploy/`(앱 Helm 차트, NetworkPolicy) |
+| `tests/` | `smoke/`(판정 6종), `load/`(k6), `results/`(부하 테스트 결과) |
+| `scenarios/` | `S1/`(노드 장애), `S4/`(악성 제출), `db-restore/`(백업·복원) 기록과 포스트모템 |
+| `evidence/` | 캡처·그래프·그림(IP·키·계정 정보 없음), 정적 분석 결과 `static-analysis/` |
+| `scripts/` | 설치·빌드·점검(`check.sh`)·보고서 빌드 스크립트, git 훅 설치 |
+| `ai-log.md` | AI 활용 기록 (AI가 틀린 사례 11건) |
+| `THIRD_PARTY.md` | 서드파티 이름·버전·라이선스·출처 |
 
 ## 규칙
 
