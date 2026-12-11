@@ -1,0 +1,35 @@
+# 이미지 태그는 커밋 해시로 고정한다(scripts/build-images.sh 출력). latest 금지.
+image:
+  tag: dev1
+  pullPolicy: IfNotPresent   # 레지스트리 없이 노드 containerd에 직접 넣었다
+  api: judge/api
+  worker: judge/worker
+  gojudge: judge/go-judge
+
+database:
+  secret: judge-db-app        # CloudNativePG가 만든 Secret (키: uri)
+valkeyUrl: redis://valkey:6379/0
+stream: judge:submissions
+
+api:
+  replicas: 2
+  nodePort: 30080
+  resources: { requests: { cpu: 100m, memory: 128Mi }, limits: { memory: 384Mi } }
+  hpa: { enabled: true, min: 2, max: 4, cpu: 70 }
+
+worker:
+  resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 192Mi } }
+  gojudge:
+    parallelism: 2
+    resources: { requests: { cpu: 500m, memory: 256Mi }, limits: { cpu: "2", memory: 1Gi } }
+  keda:
+    enabled: true
+    min: 1          # 0이면 첫 제출이 파드 기동(약 10초)을 기다린다. 비용보다 1순위(성능)를 택해 1로 둔다.
+    max: 6
+    lagPerReplica: "3"
+    cooldown: 120
+  claimIdleMs: 30000
+  terminationGracePeriodSeconds: 60
+
+networkPolicy:
+  enabled: true

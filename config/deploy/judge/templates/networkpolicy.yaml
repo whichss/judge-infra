@@ -1,0 +1,40 @@
+{{- if .Values.networkPolicy.enabled }}
+# 기본 거부: judge 네임스페이스의 앱 파드는 필요한 곳으로만 나간다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: judge-app-egress }
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [judge-api, judge-worker] }] }
+  policyTypes: [Egress]
+  egress:
+    - to: [{ podSelector: { matchLabels: { app: valkey } } }]
+      ports: [{ port: 6379, protocol: TCP }]
+    - to: [{ podSelector: { matchLabels: { cnpg.io/cluster: judge-db } } }]
+      ports: [{ port: 5432, protocol: TCP }]
+    - to: [{ namespaceSelector: {}, podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+      ports: [{ port: 53, protocol: UDP }, { port: 53, protocol: TCP }]
+---
+# 채점 워커는 밖에서 들어오는 연결이 필요 없다(지표 수집만 허용).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: judge-worker-ingress }
+spec:
+  podSelector: { matchLabels: { app: judge-worker } }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: monitoring } } }]
+      ports: [{ port: 9100, protocol: TCP }]
+---
+# DB·큐는 앱과 운영 도구에서만 받는다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: { name: judge-data-ingress }
+spec:
+  podSelector: { matchExpressions: [{ key: app, operator: In, values: [valkey] }] }
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: { matchExpressions: [{ key: app, operator: In, values: [judge-api, judge-worker, valkey-exporter, loadtest] }] }
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: keda } }
+      ports: [{ port: 6379, protocol: TCP }]
+{{- end }}

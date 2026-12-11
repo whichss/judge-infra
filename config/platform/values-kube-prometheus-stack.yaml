@@ -1,0 +1,45 @@
+# 학생 한도(A안)에 맞춰 줄인 구성. Alertmanager는 끄고 Prometheus 보존 기간을 짧게 둔다.
+# 모니터링은 컨트롤 노드에 둔다. 워커가 죽어도(S1) 관측이 남는다.
+defaultRules:
+  create: true
+  rules: { etcd: false, kubeSchedulerAlerting: false, kubeSchedulerRecording: false, kubeControllerManager: false, kubeProxy: false }
+alertmanager: { enabled: false }
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeProxy: { enabled: false }
+prometheusOperator:
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  resources: { requests: { cpu: 50m, memory: 100Mi }, limits: { memory: 300Mi } }
+  admissionWebhooks:
+    patch:
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+prometheus:
+  service: { type: NodePort, nodePort: 30090 }
+  prometheusSpec:
+    retention: 3d
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    # 다른 네임스페이스의 ServiceMonitor·PodMonitor도 읽는다.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+    nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+    resources: { requests: { cpu: 100m, memory: 400Mi }, limits: { memory: 1Gi } }
+grafana:
+  service: { type: NodePort, nodePort: 30300 }
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  resources: { requests: { cpu: 50m, memory: 150Mi }, limits: { memory: 400Mi } }
+  # 관리자 비밀번호는 차트가 무작위로 만들어 Secret에 둔다. 값은 화면·파일에 쓰지 않는다.
+  sidecar:
+    dashboards: { enabled: true, searchNamespace: ALL }
+kube-state-metrics:
+  tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+  nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+  resources: { requests: { cpu: 20m, memory: 64Mi }, limits: { memory: 200Mi } }
+prometheus-node-exporter:
+  resources: { requests: { cpu: 20m, memory: 32Mi }, limits: { memory: 64Mi } }

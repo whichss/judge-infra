@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: judge-api, labels: { app: judge-api } }
+spec:
+  replicas: {{ .Values.api.replicas }}
+  selector: { matchLabels: { app: judge-api } }
+  template:
+    metadata: { labels: { app: judge-api } }
+    spec:
+      automountServiceAccountToken: false
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: judge-api } } }
+      containers:
+        - name: api
+          image: "{{ .Values.image.api }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env: {{- include "judge.env" . | nindent 12 }}
+          ports: [{ name: http, containerPort: 8000 }]
+          readinessProbe: { httpGet: { path: /readyz, port: http }, periodSeconds: 5, failureThreshold: 2 }
+          livenessProbe: { httpGet: { path: /healthz, port: http }, periodSeconds: 10, failureThreshold: 3 }
+          resources: {{- toYaml .Values.api.resources | nindent 12 }}
+          securityContext: {{- include "judge.containerSecurity" . | nindent 12 }}
+          volumeMounts: [{ name: tmp, mountPath: /tmp }]
+      volumes: [{ name: tmp, emptyDir: {} }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: judge-api, labels: { app: judge-api } }
+spec:
+  type: NodePort
+  selector: { app: judge-api }
+  ports: [{ name: http, port: 80, targetPort: http, nodePort: {{ .Values.api.nodePort }} }]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: { name: judge-api }
+spec:
+  minAvailable: 1
+  selector: { matchLabels: { app: judge-api } }
+{{- if .Values.api.hpa.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: judge-api }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: judge-api }
+  minReplicas: {{ .Values.api.hpa.min }}
+  maxReplicas: {{ .Values.api.hpa.max }}
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: {{ .Values.api.hpa.cpu }} } }
+{{- end }}
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: { name: judge-api }
+spec:
+  selector: { matchLabels: { app: judge-api } }
+  endpoints: [{ port: http, path: /metrics, interval: 15s }]

@@ -1,0 +1,65 @@
+# Valkey 1대: 제출 큐(Stream)와 결과 캐시. AOF(everysec)로 재시작해도 큐가 남는다.
+apiVersion: v1
+kind: Service
+metadata: { name: valkey, namespace: judge }
+spec:
+  selector: { app: valkey }
+  ports: [{ name: redis, port: 6379 }]
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata: { name: valkey, namespace: judge }
+spec:
+  serviceName: valkey
+  replicas: 1
+  selector: { matchLabels: { app: valkey } }
+  template:
+    metadata: { labels: { app: valkey } }
+    spec:
+      securityContext: { runAsUser: 999, runAsGroup: 999, fsGroup: 999, runAsNonRoot: true }
+      containers:
+        - name: valkey
+          image: valkey/valkey:9.0.1
+          args: ["--appendonly", "yes", "--appendfsync", "everysec", "--maxmemory", "200mb", "--maxmemory-policy", "noeviction", "--save", ""]
+          ports: [{ containerPort: 6379, name: redis }]
+          readinessProbe: { exec: { command: ["valkey-cli", "ping"] }, periodSeconds: 5 }
+          livenessProbe: { tcpSocket: { port: 6379 }, periodSeconds: 10 }
+          resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 300Mi } }
+          securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+          volumeMounts: [{ name: data, mountPath: /data }]
+  volumeClaimTemplates:
+    - metadata: { name: data }
+      spec: { accessModes: [ReadWriteOnce], storageClassName: local-path, resources: { requests: { storage: 1Gi } } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: valkey-metrics, namespace: judge, labels: { app: valkey-metrics } }
+spec:
+  selector: { app: valkey-exporter }
+  ports: [{ name: metrics, port: 9121 }]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: valkey-exporter, namespace: judge }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: valkey-exporter } }
+  template:
+    metadata: { labels: { app: valkey-exporter } }
+    spec:
+      containers:
+        - name: exporter
+          image: oliver006/redis_exporter:v1.80.1
+          env:
+            - { name: REDIS_ADDR, value: "redis://valkey:6379" }
+            - { name: REDIS_EXPORTER_CHECK_STREAMS, value: "judge:submissions" }
+          ports: [{ containerPort: 9121, name: metrics }]
+          resources: { requests: { cpu: 10m, memory: 16Mi }, limits: { memory: 64Mi } }
+          securityContext: { runAsNonRoot: true, runAsUser: 59000, allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata: { name: valkey, namespace: judge }
+spec:
+  selector: { matchLabels: { app: valkey-metrics } }
+  endpoints: [{ port: metrics, interval: 15s }]
