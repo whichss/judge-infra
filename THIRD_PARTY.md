@@ -25,3 +25,11 @@
 | prometheus-client | 0.23.1 | Apache-2.0 | 앱 지표 | github.com/prometheus/client_python | 없음 |
 | Terraform cloudstack provider | 0.5.0 | Apache-2.0 | CloudStack 자원 생성 | registry.terraform.io/providers/cloudstack/cloudstack | 없음 |
 | VHS | 2.0.0 | MIT | 시연 영상의 터미널 녹화 (저장소에 포함 안 함) | github.com/charmbracelet/vhs | 없음 |
+| Conftest / Open Policy Agent | 0.71.1 / OPA 1.21.1 | Apache-2.0 | Policy as Code 검사 (저장소에 포함 안 함) | github.com/open-policy-agent/conftest | 없음 |
+| Trivy | 0.77.0 | Apache-2.0 | 설정 정적 분석 (저장소에 포함 안 함) | github.com/aquasecurity/trivy | 없음 |
+| gitleaks | 설치 버전 | MIT | 시크릿 검사, pre-commit 훅 | github.com/gitleaks/gitleaks | 없음 |
+| Pretendard | 1.3.x | SIL OFL 1.1 | 보고서 PDF·Word 글꼴 (글꼴 파일은 포함 안 함) | github.com/orioncactus/pretendard | 없음 |
+| Playwright | 1.58.0 | Apache-2.0 | 보고서 PDF 인쇄, 그림·화면 캡처 (저장소에 포함 안 함) | github.com/microsoft/playwright | 없음 |
+| docx (npm) | 9.x | MIT | 보고서 Word 판 생성 (저장소에 포함 안 함) | github.com/dolanmiu/docx | 없음 |
+| Python-Markdown | 3.8 | BSD-3-Clause | 보고서 Markdown → HTML | github.com/Python-Markdown/markdown | 없음 |
+| matplotlib | 설치 버전 | PSF 기반(Matplotlib License) | 측정 그래프(`scripts/prom-chart.py`) | github.com/matplotlib/matplotlib | 없음 |
