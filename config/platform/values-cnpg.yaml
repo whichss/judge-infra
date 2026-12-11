@@ -1,0 +1,4 @@
+tolerations:
+  - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+resources: { requests: { cpu: 50m, memory: 100Mi }, limits: { memory: 300Mi } }

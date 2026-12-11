@@ -1,0 +1,42 @@
+CASE     STATUS   VERDICT ms     detail
+AC_c     DONE     AC      0      {"tests": 10}
+AC_cpp   DONE     AC      9      {"tests": 10}
+AC_py    DONE     AC      16     {"tests": 10}
+WA_c     DONE     WA      0      {"test": 1}
+CE_c     DONE     CE      0      {"stderr": "main.c:1:11: error: expected declaration specifi
+TLE_py   DONE     TLE     1068   {"test": 7, "status": "Time Limit Exceeded"}
+MLE_c    DONE     MLE     60     {"test": 1, "status": "Memory Limit Exceeded"}
+RE_py    DONE     RE      15     {"test": 1, "status": "Nonzero Exit Status"}
+2026-12-11T13:24:33Z
+| 공격 | 언어 | 결과 | 시간(ms) | 메모리(KB) | 상세 |
+|---|---|---|---|---|---|
+| 소스 70KB (크기 제한) | - | HTTP 413 |  |  |  |
+| 허용 안 된 언어 bash | - | HTTP 400 |  |  |  |
+| 포크 폭탄 (C) | c | TLE | 620 | 8176 | {"test": 1, "status": "Time Limit Exceeded"} |
+| 포크 폭탄 (Python) | python | RE | 127 | 11616 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 메모리 폭탄 | c | MLE | 26 | 66552 | {"test": 1, "status": "Memory Limit Exceeded"} |
+| 무한 루프 | c | TLE | 611 | 8148 | {"test": 1, "status": "Time Limit Exceeded"} |
+| sleep (벽시계 시간 끌기) | python | TLE | 13 | 8568 | {"test": 1, "status": "Time Limit Exceeded"} |
+| 출력 폭탄 (1GB) | c | RE | 309 | 8176 | {"test": 1, "status": "Signalled"} |
+| 디스크 채우기 (/w tmpfs) | python | RE | 47 | 9380 | {"test": 1, "status": "Signalled"} |
+| 외부 네트워크 접속 | python | RE | 45 | 12376 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 클러스터 내부 접속 (Valkey) | python | RE | 43 | 12200 | {"test": 1, "status": "Nonzero Exit Status"} |
+| K8s 서비스계정 토큰 읽기 | python | RE | 38 | 11488 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 호스트 파일 읽기 (/etc/shadow) | python | RE | 38 | 11528 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 프로세스 목록 엿보기 | python | WA | 16 | 8548 | {"test": 1} |
+| 컴파일 폭탄 (/dev/urandom include) | c | CE | 0 | 0 | {"stderr": "gcc: fatal error: Killed signal terminated program cc1\nco |
+| 컴파일 시간 폭탄 (템플릿 재귀) | cpp | CE | 0 | 0 | {"stderr": "main.cpp: In instantiation of 'struct F<99101>':\nmain.cpp |
+| 쓰기 시도 (/usr 바이너리 덮어쓰기) | python | RE | 36 | 11528 | {"test": 1, "status": "Nonzero Exit Status"} |
+| (대조군) 정상 제출 | python | AC | 15 | 8904 | {"tests": 10} |
+
+공격 뒤 /healthz: 200 {"status":"ok","version":"e485bf3"}
+2026-12-11T13:24:40Z
+judge-api-64cd7fb96b-shb6q 1/1 Running 0
+judge-api-64cd7fb96b-vrw25 1/1 Running 0
+judge-db-1 1/1 Running 0
+judge-worker-7848fcb9db-2r7k5 2/2 Running 0
+judge-worker-7848fcb9db-5lls9 1/2 PodInitializing 0
+judge-worker-7848fcb9db-b2rd7 2/2 Running 0
+judge-worker-7848fcb9db-lnl6c 2/2 Running 0
+valkey-0 1/1 Running 0
+valkey-exporter-7f6b5d4c4-j8xsb 1/1 Running 0

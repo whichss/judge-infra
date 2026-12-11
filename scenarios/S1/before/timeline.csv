@@ -1,0 +1,6 @@
+event,utc,note
+start,2026-12-11T13:00:44Z,k6 s1 시작(1건/초)
+inject,2026-12-11T13:02:44Z,stopVirtualMachine forced=true judge-32243778-node-1a264d40713
+restore_start,2026-12-11T13:06:44Z,startVirtualMachine judge-32243778-node-1a264d40713
+node_ready,2026-12-11T13:07:27Z,노드 Ready
+k6_end,2026-12-11T13:10:55Z,k6 종료

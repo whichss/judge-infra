@@ -22,3 +22,11 @@ verify-out/
 __pycache__/
 .venv/
 .DS_Store
+
+# 보고서 표지의 개인정보(학번·이름)
+docs/report/cover.local.json
+# 보고서 결과물(표지에 학번·이름이 들어감). 제출 zip에는 넣고 공개 저장소에는 올리지 않는다
+docs/REPORT.pdf
+docs/report/REPORT.html
+docs/report/pages-preview.png
+docs/REPORT.docx

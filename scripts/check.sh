@@ -11,4 +11,19 @@ for d in terraform/*/; do
   command -v tflint >/dev/null && (cd "$d" && tflint --config ../.tflint.hcl --init >/dev/null && tflint --config ../.tflint.hcl) | tee "evidence/static-analysis/tflint-$(basename "$d").txt"
 done
 run trivy config --quiet terraform/ | tee evidence/static-analysis/trivy-config.txt
+# 앱 이미지(Dockerfile)·Helm 차트·플랫폼 매니페스트
+{ run trivy config --quiet app/; run trivy config --quiet config/; } | tee evidence/static-analysis/trivy-app-config.txt
 run gitleaks detect --source . --redact -v | tee evidence/static-analysis/gitleaks.txt
+# Policy as Code (conftest/OPA): 우리 규칙(policy/). bad/ 예시는 일부러 어긴 것이라 실패해야 정상이다.
+if command -v conftest >/dev/null; then
+  {
+    echo "== conftest terraform/10-cluster"; conftest test --no-color --policy policy/terraform --combine terraform/10-cluster/*.tf
+    if command -v helm >/dev/null; then
+      echo "== conftest Helm 차트 + 플랫폼"; helm template judge config/deploy/judge -n judge | conftest test --no-color --policy policy/k8s - config/platform/valkey.yaml config/platform/db-backup.yaml
+    else
+      echo "== conftest 플랫폼"; conftest test --no-color --policy policy/k8s config/platform/valkey.yaml config/platform/db-backup.yaml
+    fi
+    echo "== conftest 위반 예시(실패해야 정상)"; conftest test --no-color --policy policy/k8s policy/bad/bad-deploy.yaml
+    conftest test --no-color --policy policy/terraform --combine policy/bad/bad-cluster.tf
+  } | tee evidence/static-analysis/conftest.txt
+fi

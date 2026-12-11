@@ -1,0 +1,8 @@
+# CKS 노드의 kubelet 인증서는 노드 IP를 SAN에 담지 않아 TLS 검증을 끈다(클러스터 안 통신).
+args:
+  - --kubelet-insecure-tls
+  - --kubelet-preferred-address-types=InternalIP
+tolerations:
+  - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+resources: { requests: { cpu: 50m, memory: 64Mi } }

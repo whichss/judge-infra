@@ -1,0 +1,75 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: judge-worker, labels: { app: judge-worker } }
+spec:
+  replicas: {{ .Values.worker.keda.min }}
+  selector: { matchLabels: { app: judge-worker } }
+  template:
+    metadata: { labels: { app: judge-worker } }
+    spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      {{- include "judge.tolerations" . | nindent 6 }}
+      terminationGracePeriodSeconds: {{ .Values.worker.terminationGracePeriodSeconds }}
+      topologySpreadConstraints:
+        - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: judge-worker } } }
+      initContainers:
+        # 샌드박스. cgroup·네임스페이스를 만들려면 privileged가 필요하다(게이트 테스트로 확인).
+        # 대신 127.0.0.1에만 열어 같은 파드의 worker만 부를 수 있게 한다.
+        # 네이티브 사이드카(initContainers + restartPolicy: Always): worker보다 먼저 뜨고 worker가 끝난 뒤에 내려간다.
+        # 일반 컨테이너로 두면 축소(scale-in) 때 worker와 동시에 죽어 채점 중이던 제출이 30초 뒤 재처리됐다(램프 테스트 실측 33·41초).
+        - name: go-judge
+          restartPolicy: Always
+          image: "{{ .Values.image.gojudge }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["-http-addr=127.0.0.1:5050", "-parallelism={{ .Values.worker.gojudge.parallelism }}", "-container-cred-start={{ .Values.worker.gojudge.credStart }}"]
+          securityContext: { privileged: true, runAsNonRoot: false, runAsUser: 0, runAsGroup: 0 }
+          resources: {{- toYaml .Values.worker.gojudge.resources | nindent 12 }}
+          startupProbe: { exec: { command: ["/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5050"] }, periodSeconds: 2, failureThreshold: 30 }
+          volumeMounts: [{ name: shm, mountPath: /dev/shm }]
+      containers:
+        - name: worker
+          image: "{{ .Values.image.worker }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          env:
+            {{- include "judge.env" . | nindent 12 }}
+            - { name: GOJUDGE_URL, value: "http://127.0.0.1:5050" }
+            - { name: CLAIM_IDLE_MS, value: {{ .Values.worker.claimIdleMs | quote }} }
+          ports: [{ name: metrics, containerPort: 9100 }]
+          resources: {{- toYaml .Values.worker.resources | nindent 12 }}
+          securityContext: {{- include "judge.containerSecurity" . | nindent 12 }}
+      volumes:
+        - { name: shm, emptyDir: { medium: Memory, sizeLimit: 256Mi } }
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: { name: judge-worker }
+spec:
+  selector: { matchLabels: { app: judge-worker } }
+  podMetricsEndpoints: [{ port: metrics, interval: 15s }]
+{{- if .Values.worker.keda.enabled }}
+---
+# 큐에 아직 배달되지 않은 제출(lag)이 파드당 lagPerReplica를 넘으면 늘린다.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata: { name: judge-worker }
+spec:
+  scaleTargetRef: { name: judge-worker }
+  minReplicaCount: {{ .Values.worker.keda.min }}
+  maxReplicaCount: {{ .Values.worker.keda.max }}
+  pollingInterval: 5
+  cooldownPeriod: {{ .Values.worker.keda.cooldown }}
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp: { stabilizationWindowSeconds: 0, policies: [{ type: Pods, value: 3, periodSeconds: 15 }] }
+        scaleDown: { stabilizationWindowSeconds: 120, policies: [{ type: Pods, value: 1, periodSeconds: 60 }] }
+  triggers:
+    - type: redis-streams
+      metadata:
+        address: valkey.{{ .Release.Namespace }}.svc:6379
+        stream: {{ .Values.stream | quote }}
+        consumerGroup: judges
+        lagCount: {{ .Values.worker.keda.lagPerReplica | quote }}
+        activationLagCount: "0"
+{{- end }}

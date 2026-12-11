@@ -1,0 +1,6 @@
+apiVersion: v2
+name: judge
+description: 채점 서버 앱 (judge-api, judge-worker + go-judge 사이드카)
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

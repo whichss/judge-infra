@@ -1,0 +1,10 @@
+db-backup-29949940   Complete   1/1   3s    8s
+ok /backup/judge-20261211T134000Z.dump 159271 bytes
+after_backup_submissions_start=13:40:08
+after_backup_submissions_end=13:40:40
+fail_at=2026-12-11T13:40:40Z prod_rows=3240 last_backup_job=2026-12-11T13:40:03Z db-backup-29949940
+rto_start=2026-12-11T13:40:40Z
+db_ready=2026-12-11T13:41:06Z (+26s)
+dump=judge-20261211T134000Z.dump
+restored_rows=3216 max_created=2026-12-11 13:35:59.98669+00
+rto_end=2026-12-11T13:41:11Z rto_seconds=31

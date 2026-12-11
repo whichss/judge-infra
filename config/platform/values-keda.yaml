@@ -1,0 +1,8 @@
+# 운영자 파드는 컨트롤 노드에 둔다(워커는 채점에 쓴다).
+tolerations:
+  - { key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }
+nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+resources:
+  operator: { requests: { cpu: 50m, memory: 100Mi }, limits: { cpu: 500m, memory: 400Mi } }
+  metricServer: { requests: { cpu: 50m, memory: 64Mi }, limits: { cpu: 500m, memory: 300Mi } }
+  webhooks: { requests: { cpu: 20m, memory: 32Mi }, limits: { cpu: 200m, memory: 128Mi } }

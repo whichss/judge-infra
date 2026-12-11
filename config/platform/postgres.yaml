@@ -1,0 +1,17 @@
+# PostgreSQL (CloudNativePG). A안은 인스턴스 1개. 증설 후 instances: 2로 늘린다.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata: { name: judge-db, namespace: judge }
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:17.6
+  storage: { storageClass: local-path, size: 3Gi }
+  bootstrap:
+    initdb: { database: judge, owner: judge }
+  postgresql:
+    parameters:
+      max_connections: "100"
+      shared_buffers: "128MB"
+  resources: { requests: { cpu: 100m, memory: 256Mi }, limits: { memory: 512Mi } }
+  monitoring:
+    enablePodMonitor: true
