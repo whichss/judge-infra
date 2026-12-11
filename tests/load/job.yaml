@@ -1,0 +1,26 @@
+# 클러스터 안에서 k6를 돌린다. 사용:
+#   kubectl -n judge-load create configmap k6-script --from-file=judge.js --dry-run=client -o yaml | kubectl apply -f -
+#   sed "s/\${PROFILE}/ramp/g" job.yaml | kubectl apply -f -
+apiVersion: batch/v1
+kind: Job
+metadata: { name: k6-${PROFILE}, namespace: judge-load }
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata: { labels: { app: loadtest } }
+    spec:
+      restartPolicy: Never
+      # 부하 발생기는 컨트롤 노드에 둔다. 채점 워커와 CPU를 다투지 않게 한다.
+      tolerations: [{ key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule }]
+      nodeSelector: { node-role.kubernetes.io/control-plane: "" }
+      containers:
+        - name: k6
+          image: grafana/k6:1.4.2
+          args: ["run", "--quiet", "/scripts/judge.js"]
+          env:
+            - { name: PROFILE, value: "${PROFILE}" }
+            - { name: API, value: "http://judge-api.judge.svc" }
+          resources: { requests: { cpu: 200m, memory: 256Mi }, limits: { memory: 1Gi } }
+          volumeMounts: [{ name: scripts, mountPath: /scripts }]
+      volumes: [{ name: scripts, configMap: { name: k6-script } }]

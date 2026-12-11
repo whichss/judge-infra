@@ -86,6 +86,8 @@ async def metrics_mw(request: Request, call_next):
 
 
 class SubmissionIn(BaseModel):
+    # 클라이언트가 id(UUID)를 만들어 보내면 재시도해도 한 건으로 처리한다(멱등).
+    id: uuid.UUID | None = None
     problem_id: str = Field(max_length=16)
     language: str = Field(max_length=16)
     source: str
@@ -102,12 +104,15 @@ async def submit(body: SubmissionIn):
     if len(body.source.encode()) > MAX_SOURCE_BYTES:
         REJECTED.labels("too_large").inc()
         raise HTTPException(413, f"source larger than {MAX_SOURCE_BYTES} bytes")
-    sid = uuid.uuid4()
+    sid = body.id or uuid.uuid4()
     # 1) DB에 먼저 남긴다. 큐에 넣기 전에 죽어도 재큐잉 루프(worker의 sweeper)가 다시 넣는다.
-    await app.state.db.execute(
-        "INSERT INTO submissions (id, problem_id, language, source) VALUES ($1,$2,$3,$4)",
+    inserted = await app.state.db.fetchval(
+        "INSERT INTO submissions (id, problem_id, language, source) VALUES ($1,$2,$3,$4) "
+        "ON CONFLICT (id) DO NOTHING RETURNING true",
         sid, body.problem_id, body.language, body.source,
     )
+    if not inserted:  # 같은 id 재시도: 이미 접수됨
+        return {"id": str(sid), "status": "QUEUED", "duplicate": True}
     # 2) 큐에 넣는다. 본문은 DB에 있으므로 id만 싣는다.
     try:
         await app.state.kv.xadd(STREAM, {"id": str(sid)}, maxlen=STREAM_MAXLEN, approximate=True)

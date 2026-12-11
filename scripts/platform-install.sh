@@ -22,3 +22,4 @@ kubectl apply -f valkey.yaml
 kubectl apply -f postgres.yaml
 kubectl -n judge rollout status statefulset/valkey --timeout=180s
 kubectl -n judge wait --for=condition=Ready cluster/judge-db --timeout=300s
+kubectl apply -f dashboard-judge.yaml
