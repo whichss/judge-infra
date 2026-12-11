@@ -14,6 +14,6 @@ output "next_steps" {
   value       = <<-EOT
     1) 콘솔 > 컴퓨트 > 인스턴스에서 ${cloudstack_kubernetes_cluster.k8s.name}-control 로 시작하는 VM 의 IP 를 확인한다
     2) VPN 연결 후 접속:  ssh cloud@<컨트롤 노드 IP>
-    3) 접속 후 도구 설치와 kubectl 연결은 docs/runbook.md 의 7단계를 따른다
+    3) 접속 후 도구 설치와 kubectl 연결은 docs/runbook.md 의 3단계를 따른다
   EOT
 }

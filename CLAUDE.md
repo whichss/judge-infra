@@ -2,7 +2,8 @@
 
 - 캡처에서 IP, 키, 계정 정보는 가린다.
 - 시크릿(API 키, 비밀번호, 토큰, kubeconfig, tfvars, tfstate)을 파일·로그·커밋·채팅에 쓰지 않는다. 값이 필요한 자리는 `여기에_...` 표시로 남긴다.
-- `terraform apply`, `terraform destroy`, 클러스터를 바꾸는 `kubectl`/`helm` 명령은 사람이 승인하고 사람이 실행한다. 에이전트는 plan과 조회까지만 한다(W14 하네스).
+- `terraform apply`, `terraform destroy`는 사람이 승인하고 사람이 실행한다. 에이전트는 plan과 조회까지만 한다(W14 하네스).
+- 클러스터를 바꾸는 `kubectl`/`helm` 명령은 사람이 허락한 작업 범위(2026-12-11 결정) 안에서 에이전트가 실행할 수 있다. 네임스페이스·노드 삭제, `kubectl delete` 일괄 삭제, 데이터(PVC·DB) 삭제는 실행 전에 사람에게 다시 묻는다.
 - 클라우드 자원은 Terraform으로만 만든다. 콘솔에서 만들지 않는다.
 - 수치는 실측값만 쓴다. 추정이면 추정이라고 적는다.
 - AI가 틀린 내용은 `ai-log.md`에 기록한다.
