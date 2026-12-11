@@ -1,0 +1,48 @@
+# DB 백업 (RPO 5분 목표): 5분마다 pg_dump -Fc. 백업 PVC는 DB와 다른 노드에 두어 DB 노드가 죽어도 남게 한다.
+# 오브젝트 스토리지가 없어 CloudNativePG의 WAL 아카이브 대신 논리 백업을 쓴다(한계: 4장).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: db-backup, namespace: judge }
+spec: { accessModes: [ReadWriteOnce], storageClassName: local-path, resources: { requests: { storage: 2Gi } } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: db-backup, namespace: judge }
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata: { labels: { app: db-backup } }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # postgres 이미지의 사용자(uid 26)로 실행
+          securityContext: { runAsNonRoot: true, runAsUser: 26, runAsGroup: 26, fsGroup: 26, seccompProfile: { type: RuntimeDefault } }
+          affinity:
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - topologyKey: kubernetes.io/hostname
+                  labelSelector: { matchLabels: { cnpg.io/cluster: judge-db } }
+          containers:
+            - name: dump
+              image: ghcr.io/cloudnative-pg/postgresql:17.6
+              command: ["/bin/bash", "-c"]
+              args:
+                - |
+                  set -euo pipefail
+                  f=/backup/judge-$(date -u +%Y%m%dT%H%M%SZ).dump
+                  pg_dump -Fc -f "$f.tmp" "$DATABASE_URL" && mv "$f.tmp" "$f"
+                  ls -1t /backup/*.dump | tail -n +13 | xargs -r rm -f
+                  echo "ok $f $(stat -c %s "$f") bytes"
+              env:
+                - name: DATABASE_URL
+                  valueFrom: { secretKeyRef: { name: judge-db-app, key: uri } }
+              resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 256Mi } }
+              securityContext: { allowPrivilegeEscalation: false, readOnlyRootFilesystem: true, capabilities: { drop: [ALL] } }
+              volumeMounts: [{ name: backup, mountPath: /backup }]
+          volumes: [{ name: backup, persistentVolumeClaim: { claimName: db-backup } }]

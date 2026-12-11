@@ -74,16 +74,19 @@ function pick() {
 export default function () {
   const m = pick();
   const t0 = Date.now();
-  // 브라우저 클라이언트처럼 id를 직접 만들고, 실패하면 같은 id로 최대 5번 다시 보낸다(멱등 재시도).
+  // 브라우저 클라이언트처럼 id를 직접 만들고, 실패하면 같은 id로 다시 보낸다(멱등 재시도).
+  // 대기 1·2·4·8·16·32초(지수 백오프): 노드 장애 감지(약 50초) 동안 버틴다. S1 개선 후 1차에서 5회·고정 1초로는 1건이 포기했다.
   const id = uuidv4();
   const body = JSON.stringify({ id, problem_id: m.problem_id, language: m.language, source: m.source });
   let res;
-  for (let a = 0; a < 5; a++) {
+  const BACKOFF = [1, 2, 4, 8, 16, 32];
+  for (let a = 0; a <= BACKOFF.length; a++) {
     res = http.post(`${API}/submissions`, body,
       { headers: { 'Content-Type': 'application/json' }, tags: { name: 'submit', attempt: String(a) }, timeout: '3s' });
     if (res.status === 202) break;
+    if (a === BACKOFF.length) break;
     retries.add(1);
-    sleep(1);
+    sleep(BACKOFF[a]);
   }
   if (!check(res, { 'submit 202': (r) => r.status === 202 })) { submitFailed.add(1); return; }
   for (let i = 0; i < 180; i++) {          // 최대 3분 폴링

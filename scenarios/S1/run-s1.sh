@@ -13,12 +13,14 @@ VM_ID=$($CS listVirtualMachines listall=true name="$VICTIM_VM" | python3 -c 'imp
 NODE=$($CS listVirtualMachines listall=true name="$VICTIM_VM" | python3 -c 'import json,sys;print(json.load(sys.stdin)["listvirtualmachinesresponse"]["virtualmachine"][0]["name"])')
 echo "event,utc,note" > "$OUT/timeline.csv"
 
-# 1) 관찰 루프(컨트롤 노드): 1초마다 접수 API 상태 코드, 5초마다 노드·파드 상태
-$SSH "rm -f ~/s1-*.log; nohup bash -c 'while true; do echo \"\$(date -u +%H:%M:%S) \$(curl -s -o /dev/null -m 2 -w %{http_code} http://judge-api.judge.svc.cluster.local/readyz 2>/dev/null || curl -s -o /dev/null -m 2 -w %{http_code} http://127.0.0.1:30080/readyz)\"; sleep 1; done' > ~/s1-curl.log 2>&1 &
-nohup bash -c 'while true; do echo \"== \$(date -u +%H:%M:%S)\"; kubectl get node $NODE --no-headers; kubectl -n judge get pods -o wide --no-headers | grep -E \"judge-(worker|api)\"; sleep 5; done' > ~/s1-kubectl.log 2>&1 &" 
+# 1) 관찰 루프(컨트롤 노드): 1초마다 접수 API 준비 상태, 5초마다 노드·파드 상태
+$SSH "rm -f ~/s1-*.log ~/s1-*.pid
+setsid nohup bash -c 'while true; do echo \"\$(date -u +%H:%M:%S) \$(curl -s -o /dev/null -m 2 -w %{http_code} http://127.0.0.1:30080/readyz)\"; sleep 1; done' > ~/s1-curl.log 2>&1 < /dev/null & echo \$! > ~/s1-curl.pid
+setsid nohup bash -c 'while true; do echo \"== \$(date -u +%H:%M:%S)\"; kubectl get node $NODE --no-headers; kubectl -n judge get pods -o wide --no-headers | grep -E \"judge-(worker|api)\"; sleep 5; done' > ~/s1-kubectl.log 2>&1 < /dev/null & echo \$! > ~/s1-kubectl.pid"
 
 # 2) 부하 시작
-$SSH "cd ~/judge/tests/load && nohup ./run.sh s1 > ~/s1-k6.out 2>&1 &"
+# k6는 클러스터 Job이라 원격 셸이 기다릴 필요가 없다. Job만 만들고 바로 돌아온다.
+$SSH "cd ~/judge/tests/load && kubectl -n judge-load create configmap k6-script --from-file=judge.js --dry-run=client -o yaml | kubectl apply -f - >/dev/null && kubectl -n judge-load delete job k6-s1 --ignore-not-found >/dev/null && sed 's/\${PROFILE}/s1/g' job.yaml | kubectl apply -f - >/dev/null"
 mark start "k6 s1 시작(1건/초)"
 sleep 120
 
@@ -34,13 +36,12 @@ until $SSH "kubectl get node $NODE --no-headers" | grep -q ' Ready'; do sleep 5;
 mark node_ready "노드 Ready"
 
 # 5) k6 끝날 때까지 기다리고 수집
-until $SSH "grep -q '^end ' ~/s1-k6.out"; do sleep 10; done
+until [ -n "$($SSH "kubectl -n judge-load get job k6-s1 -o jsonpath='{.status.completionTime}{.status.failed}'")" ]; do sleep 10; done
 mark k6_end "k6 종료"
-$SSH "pkill -f s1-curl.log; pkill -f 'kubectl get node'; true" || true
-$SSH "pkill -f 'curl -s -o /dev/null -m 2' ; pkill -f 'sleep 5'; true" >/dev/null 2>&1 || true
+$SSH 'kill -- -$(cat ~/s1-curl.pid) -$(cat ~/s1-kubectl.pid) 2>/dev/null; kill $(cat ~/s1-curl.pid ~/s1-kubectl.pid) 2>/dev/null; true'
 $SSH 'cat ~/s1-curl.log' > "$OUT/curl.log"
 $SSH 'cat ~/s1-kubectl.log' > "$OUT/kubectl.log"
-$SSH 'cat ~/s1-k6.out; f=$(ls -t ~/judge/tests/results/s1-*.json | head -1); cat $f' > "$OUT/k6.out"
+$SSH "kubectl -n judge-load logs job/k6-s1" | sed -n '/===K6_SUMMARY_JSON===/,/===END===/p' | sed '1d;$d' > "$OUT/k6-summary.json"
 # 6) 유실 대조: 이 시간대에 접수된 제출 수와 판정 완료 수
 START=$(sed -n 2p "$OUT/timeline.csv" | cut -d, -f2)
 $SSH "kubectl -n judge exec judge-db-1 -c postgres -- psql -U postgres -d judge -At -F, -c \"SELECT count(*) AS accepted, count(*) FILTER (WHERE status='DONE') AS done, count(*) FILTER (WHERE status<>'DONE') AS not_done, count(*) FILTER (WHERE attempts>1) AS retried FROM submissions WHERE created_at >= '$START'\"" > "$OUT/loss-check.csv"

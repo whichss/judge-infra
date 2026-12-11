@@ -35,3 +35,11 @@
 ### 측정 중 발견한 문제
 
 judge-api를 `uvicorn --workers 2`로 띄워 파드 하나에 프로세스가 둘이었다. Prometheus가 긁을 때마다 다른 프로세스의 카운터를 읽어 API 쪽 서버 지표(접수 수, 지연 히스토그램)가 실제보다 크게 나왔다(0.5건/초 구간이 0.87건/초로 보임). 위 API 수치는 k6 값만 썼다. 조치: 파드당 프로세스 1개로 바꾸고 파드 수(HPA 최대 6)로 늘린다. `ai-log.md`에 기록.
+
+### 램프 테스트에서 찾은 병목과 조치
+
+| 발견 | 근거(실측) | 원인 | 조치 |
+|---|---|---|---|
+| 채점 완료 최대 41초 (p99 6.1초와 동떨어짐) | DB에서 10초 넘은 제출 2건: 12:24:18 Python TLE 41초, 12:27:33 C++ AC 33초. 둘 다 `attempts=2`, `judge_reclaimed_total` 증가 | KEDA가 워커를 줄일 때 go-judge 사이드카가 worker와 동시에 SIGTERM을 받아 먼저 죽음. 채점 중이던 요청이 실패해 ACK되지 않았고, 30초 뒤 다른 워커가 `XAUTOCLAIM`으로 다시 채점 | go-judge를 네이티브 사이드카(`initContainers` + `restartPolicy: Always`)로 바꿔 worker가 끝난 뒤 내려가게 함. 같은 부하로 재측정 예정 |
+
+그래프: `evidence/load/ramp.png` (Prometheus에서 그림, `scripts/prom-chart.py`)

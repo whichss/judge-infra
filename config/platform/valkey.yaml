@@ -16,7 +16,7 @@ spec:
   template:
     metadata: { labels: { app: valkey } }
     spec:
-      securityContext: { runAsUser: 999, runAsGroup: 999, fsGroup: 999, runAsNonRoot: true }
+      securityContext: { runAsUser: 999, runAsGroup: 999, fsGroup: 999, runAsNonRoot: true, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: valkey
           image: valkey/valkey:9.0.1
@@ -47,6 +47,8 @@ spec:
   template:
     metadata: { labels: { app: valkey-exporter } }
     spec:
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 59000, runAsGroup: 59000, seccompProfile: { type: RuntimeDefault } }
       containers:
         - name: exporter
           image: oliver006/redis_exporter:v1.80.1

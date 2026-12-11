@@ -8,6 +8,8 @@ spec:
     metadata: { labels: { app: judge-api } }
     spec:
       automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001, runAsGroup: 10001, fsGroup: 10001, seccompProfile: { type: RuntimeDefault } }
+      {{- include "judge.tolerations" . | nindent 6 }}
       topologySpreadConstraints:
         - { maxSkew: 1, topologyKey: kubernetes.io/hostname, whenUnsatisfiable: ScheduleAnyway, labelSelector: { matchLabels: { app: judge-api } } }
       containers:

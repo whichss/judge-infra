@@ -1,6 +1,6 @@
 # 이미지 태그는 커밋 해시로 고정한다(scripts/build-images.sh 출력). latest 금지.
 image:
-  tag: ab7095c
+  tag: e485bf3
   pullPolicy: IfNotPresent   # 레지스트리 없이 노드 containerd에 직접 넣었다
   api: judge/api
   worker: judge/worker
@@ -21,6 +21,8 @@ worker:
   resources: { requests: { cpu: 50m, memory: 64Mi }, limits: { memory: 192Mi } }
   gojudge:
     parallelism: 2
+    # 샌드박스 안 프로세스의 uid 시작값. 0이면 제출 코드가 uid 0(호스트 root에 매핑)으로 돈다(S4에서 확인). 비루트로 바꾼다.
+    credStart: 10000
     resources: { requests: { cpu: 500m, memory: 256Mi }, limits: { cpu: "2", memory: 1Gi } }
   keda:
     enabled: true
@@ -30,6 +32,10 @@ worker:
     cooldown: 120
   claimIdleMs: 30000
   terminationGracePeriodSeconds: 60
+
+# S1 개선: 노드가 응답하지 않으면 기본 300초 뒤에야 파드를 다른 노드로 옮긴다.
+# 이 값을 넣으면 그 시간이 tolerationSeconds로 줄어든다. 비워 두면 기본값(300초).
+nodeFailureToleration: 30
 
 networkPolicy:
   enabled: true

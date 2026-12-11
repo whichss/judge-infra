@@ -1,0 +1,40 @@
+judge-api-64cd7fb96b-shb6q 1/1 Running
+judge-api-64cd7fb96b-vrw25 1/1 Running
+judge-db-1 1/1 Running
+judge-worker-5c44db57b8-5448j 2/2 Running
+judge-worker-5c44db57b8-l9brv 2/2 Running
+judge-worker-5c44db57b8-tbnnp 2/2 Running
+valkey-0 1/1 Running
+valkey-exporter-7f6b5d4c4-j8xsb 1/1 Running
+2026-12-11T13:23:10Z
+| 공격 | 언어 | 결과 | 시간(ms) | 메모리(KB) | 상세 |
+|---|---|---|---|---|---|
+| 소스 70KB (크기 제한) | - | HTTP 413 |  |  |  |
+| 허용 안 된 언어 bash | - | HTTP 400 |  |  |  |
+| 포크 폭탄 (C) | c | TLE | 338 | 8308 | {"test": 1, "status": "Time Limit Exceeded"} |
+| 포크 폭탄 (Python) | python | RE | 145 | 11524 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 메모리 폭탄 | c | MLE | 49 | 66576 | {"test": 1, "status": "Memory Limit Exceeded"} |
+| 무한 루프 | c | TLE | 321 | 10676 | {"test": 1, "status": "Time Limit Exceeded"} |
+| sleep (벽시계 시간 끌기) | python | TLE | 14 | 10132 | {"test": 1, "status": "Time Limit Exceeded"} |
+| 출력 폭탄 (1GB) | c | TLE | 392 | 8308 | {"test": 1, "status": "Time Limit Exceeded"} |
+| 디스크 채우기 (/w tmpfs) | python | RE | 56 | 10132 | {"test": 1, "status": "Signalled"} |
+| 외부 네트워크 접속 | python | RE | 43 | 12340 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 클러스터 내부 접속 (Valkey) | python | RE | 48 | 12380 | {"test": 1, "status": "Nonzero Exit Status"} |
+| K8s 서비스계정 토큰 읽기 | python | RE | 37 | 11532 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 호스트 파일 읽기 (/etc/shadow) | python | RE | 42 | 11572 | {"test": 1, "status": "Nonzero Exit Status"} |
+| 프로세스 목록 엿보기 | python | WA | 18 | 10132 | {"test": 1} |
+| 컴파일 폭탄 (/dev/urandom include) | c | CE | 0 | 0 | {"stderr": "gcc: fatal error: Killed signal terminated program cc1\nco |
+| 컴파일 시간 폭탄 (템플릿 재귀) | cpp | CE | 0 | 0 | {"stderr": "main.cpp: In instantiation of 'struct F<99101>':\nmain.cpp |
+| 쓰기 시도 (/usr 바이너리 덮어쓰기) | python | RE | 38 | 11512 | {"test": 1, "status": "Nonzero Exit Status"} |
+| (대조군) 정상 제출 | python | AC | 16 | 10688 | {"tests": 10} |
+
+공격 뒤 /healthz: 200 {"status":"ok","version":"e485bf3"}
+2026-12-11T13:23:18Z
+judge-api-64cd7fb96b-shb6q 1/1 Running 0
+judge-api-64cd7fb96b-vrw25 1/1 Running 0
+judge-db-1 1/1 Running 0
+judge-worker-5c44db57b8-5448j 2/2 Running 0
+judge-worker-5c44db57b8-l9brv 2/2 Running 0
+judge-worker-5c44db57b8-tbnnp 2/2 Running 0
+valkey-0 1/1 Running 0
+valkey-exporter-7f6b5d4c4-j8xsb 1/1 Running 0

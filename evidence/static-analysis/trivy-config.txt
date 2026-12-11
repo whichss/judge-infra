@@ -1,0 +1,15 @@
+== trivy config --quiet terraform/
+
+Report Summary
+
+┌────────────┬───────────┬───────────────────┐
+│   Target   │   Type    │ Misconfigurations │
+├────────────┼───────────┼───────────────────┤
+│ 10-cluster │ terraform │         0         │
+├────────────┼───────────┼───────────────────┤
+│ 30-loadgen │ terraform │         0         │
+└────────────┴───────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+

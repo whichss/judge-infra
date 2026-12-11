@@ -11,4 +11,6 @@ for d in terraform/*/; do
   command -v tflint >/dev/null && (cd "$d" && tflint --config ../.tflint.hcl --init >/dev/null && tflint --config ../.tflint.hcl) | tee "evidence/static-analysis/tflint-$(basename "$d").txt"
 done
 run trivy config --quiet terraform/ | tee evidence/static-analysis/trivy-config.txt
+# 앱 이미지(Dockerfile)·Helm 차트·플랫폼 매니페스트
+{ run trivy config --quiet app/; run trivy config --quiet config/; } | tee evidence/static-analysis/trivy-app-config.txt
 run gitleaks detect --source . --redact -v | tee evidence/static-analysis/gitleaks.txt

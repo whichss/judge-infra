@@ -1,4 +1,7 @@
-# S4: 악성 제출에 의한 보안 사고
+# S4: 악성 제출
 
-더미 시크릿과 모의 데이터로만 재현한다. 기록할 것: `timeline.csv`, 보존한 증거(`pods.yaml`, `worker.log`, `events.txt`), 악성 코드 목록, 정상 제출 p95, `postmortem.md`.
-캡처는 `evidence/S4/`에 두고 IP·키·계정 정보를 가린다.
+- `attacks.py`: 공격 15종 + 입력 제한 2종 + 대조군. `python3 attacks.py http://<node-IP>:30080`
+- `run-1.txt`: 1차(13:23 UTC), `run-2-nonroot.txt`: 비루트 uid 적용 후(13:24 UTC)
+- `postmortem.md`: 포스트모템
+
+결과: 공격 15종 모두 샌드박스 판정(TLE·MLE·RE·CE)으로 끝남, 대조군 AC, 파드 재시작 0. 개선 1건(샌드박스 uid 0 → 비루트).
