@@ -7,5 +7,5 @@ shared_network_id = "여기에_Shared_Network_ID"
 # 필요할 때만 바꾼다
 # worker_size         = 1     # A안: 개발 1, 부하 테스트·S1 때 2
 # control_nodes_size  = 1
-# node_root_disk_gb   = 30    # 3대 합계 90GiB, 한도 120GiB
+# node_root_disk_gb   = 40    # 스토리지 한도에 걸리면 20
 # ssh_public_key_path = "~/.ssh/id_ed25519.pub"

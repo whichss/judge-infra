@@ -8,4 +8,3 @@
 | 2026-12-07 | 실행 안내서 작성 | k6 VM 폴더를 5단계 `30-loadgen`, 12·13단계 `20-loadgen`으로 다르게 적음 | 경로 불일치 | 안내서 재검토 중 발견 | `30-loadgen`으로 통일 |
 | 2026-12-10 | 자료 정리 | control 노드 수와 노드 디스크 크기를 "자료에 없음"으로 분류 | 수업 lab1 `w11-k8s` 코드에 `control_nodes_size`, `noderootdisksize` 변수가 있었음 | lab1 variables.tf 확인 | Terraform 변수로 설정 |
 | 2026-12-11 | 실행 명령 안내 | 명령 뒤에 `# 설명` 주석을 붙여 안내 | zsh는 기본으로 명령 뒤 `#`를 주석으로 보지 않아 "Too many command line arguments" 발생 | 실제 `terraform plan` 실행 오류 | 명령 블록에서 주석을 빼고 설명은 본문에 씀 |
-| 2026-12-11 | 클러스터 코드 | 노드 디스크 기본값을 40GB로 둠 | 학생 주 스토리지 한도 120GiB를 3대가 딱 채움. apply가 오류 530(노드·control VM 프로비저닝 실패)로 실패. 원인은 추정 | 실제 `terraform apply` 실패, 콘솔 한도 확인 | 기본값 30GB(합계 90GiB)로 낮춤 |

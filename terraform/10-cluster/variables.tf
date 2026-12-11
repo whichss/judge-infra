@@ -71,9 +71,9 @@ variable "shared_network_id" {
 }
 
 variable "node_root_disk_gb" {
-  description = "노드 루트 디스크(GB). W11 기본은 20, 사용자 메뉴얼 권장은 40 이상. 학생 주 스토리지 한도 120GiB에서 3대 × 40 = 120으로 한도를 다 쓰므로 30(3대 합계 90GiB)으로 둔다"
+  description = "노드 루트 디스크(GB). W11 기본은 20, Solid Cloud 사용자 메뉴얼은 K8s 노드에 40 이상을 권장한다. 스토리지 한도에 걸리면 20으로 낮춘다"
   type        = number
-  default     = 30
+  default     = 40
 }
 
 variable "ssh_public_key_path" {
