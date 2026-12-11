@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 330" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="13">
+<defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#555"/></marker></defs>
+<rect width="960" height="330" fill="#fff"/>
+<rect x="10" y="40" width="940" height="110" rx="8" fill="#fdf3e7" fill-opacity="0.6"/><text x="20" y="60" font-weight="700" fill="#b5651d">사람 (승인·실행)</text>
+<rect x="10" y="170" width="940" height="110" rx="8" fill="#eef4fb" fill-opacity="0.8"/><text x="20" y="190" font-weight="700" fill="#2f6fb3">AI 에이전트 (CLAUDE.md 규칙 안에서 실행)</text>
+<rect x="24" y="202" width="118" height="68" rx="6" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+<text x="83.0" y="224" text-anchor="middle" font-weight="700">① 코드 점검</text>
+<text x="83.0" y="244" text-anchor="middle" font-size="11">scripts/check.sh</text>
+<text x="83.0" y="260" text-anchor="middle" font-size="10.5" fill="#666">fmt·validate·Trivy</text>
+<rect x="156" y="72" width="118" height="68" rx="6" fill="#fff" stroke="#b5651d" stroke-width="1.5"/>
+<text x="215.0" y="94" text-anchor="middle" font-weight="700">② 클러스터 생성</text>
+<text x="215.0" y="114" text-anchor="middle" font-size="11">terraform apply</text>
+<text x="215.0" y="130" text-anchor="middle" font-size="10.5" fill="#666">terraform/10-cluster</text>
+<rect x="288" y="202" width="118" height="68" rx="6" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+<text x="347.0" y="224" text-anchor="middle" font-weight="700">③ 노드 준비</text>
+<text x="347.0" y="244" text-anchor="middle" font-size="11">kubectl·helm·docker</text>
+<text x="347.0" y="260" text-anchor="middle" font-size="10.5" fill="#666">docs/runbook.md 3단계</text>
+<rect x="420" y="202" width="118" height="68" rx="6" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+<text x="479.0" y="224" text-anchor="middle" font-weight="700">④ 플랫폼 설치</text>
+<text x="479.0" y="244" text-anchor="middle" font-size="11">platform-install.sh</text>
+<text x="479.0" y="260" text-anchor="middle" font-size="10.5" fill="#666">DB·큐·KEDA·모니터링</text>
+<rect x="552" y="202" width="118" height="68" rx="6" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+<text x="611.0" y="224" text-anchor="middle" font-weight="700">⑤ 이미지 적재</text>
+<text x="611.0" y="244" text-anchor="middle" font-size="11">build-images.sh</text>
+<text x="611.0" y="260" text-anchor="middle" font-size="10.5" fill="#666">태그 = 커밋 해시</text>
+<rect x="684" y="202" width="118" height="68" rx="6" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+<text x="743.0" y="224" text-anchor="middle" font-weight="700">⑥ 앱 배포</text>
+<text x="743.0" y="244" text-anchor="middle" font-size="11">helm upgrade --install</text>
+<text x="743.0" y="260" text-anchor="middle" font-size="10.5" fill="#666">--reset-values</text>
+<rect x="816" y="202" width="118" height="68" rx="6" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+<text x="875.0" y="224" text-anchor="middle" font-weight="700">⑦ 검증</text>
+<text x="875.0" y="244" text-anchor="middle" font-size="11">smoke → k6 → S1·S4</text>
+<text x="875.0" y="260" text-anchor="middle" font-size="10.5" fill="#666">tests/ · scenarios/</text>
+<path d="M142,236 C152,236 146,106 154,106" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#m)"/>
+<path d="M274,106 C284,106 278,236 286,236" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#m)"/>
+<path d="M406,236 C416,236 410,236 418,236" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#m)"/>
+<path d="M538,236 C548,236 542,236 550,236" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#m)"/>
+<path d="M670,236 C680,236 674,236 682,236" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#m)"/>
+<path d="M802,236 C812,236 806,236 814,236" fill="none" stroke="#555" stroke-width="1.5" marker-end="url(#m)"/>
+<text x="20" y="306" font-size="12" fill="#444">terraform apply·destroy는 사람이 plan을 읽고 직접 실행한다. 네임스페이스·노드·데이터 삭제는 실행 전에 사람에게 다시 묻는다. 시크릿 값은 파일·로그·채팅에 쓰지 않는다.</text>
+</svg>

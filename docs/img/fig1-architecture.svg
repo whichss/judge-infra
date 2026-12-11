@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 600" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="14">
+  <defs>
+    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2f6fb3"/></marker>
+    <marker id="ao" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b5651d"/></marker>
+    <marker id="ag" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#3a8a3a"/></marker>
+  </defs>
+  <rect x="0" y="0" width="960" height="600" fill="#fff"/>
+  <!-- outer -->
+  <rect x="150" y="14" width="796" height="520" rx="10" fill="#f6f8fb" stroke="#9aa9bd" stroke-dasharray="6 4"/>
+  <text x="166" y="38" font-weight="700" fill="#34495e">Solid Cloud (DKU 존) · VPN 내부 · CKS 클러스터 (Kubernetes 1.32.5, Calico)</text>
+
+  <!-- client -->
+  <rect x="14" y="200" width="118" height="92" rx="8" fill="#fff" stroke="#555"/>
+  <text x="73" y="232" text-anchor="middle" font-weight="700">응시자</text>
+  <text x="73" y="254" text-anchor="middle" font-size="12" fill="#555">브라우저·CLI</text>
+  <text x="73" y="274" text-anchor="middle" font-size="12" fill="#555">k6 부하(Job)</text>
+
+  <!-- tier headers -->
+  <text x="262" y="72" text-anchor="middle" font-weight="700" fill="#2f6fb3">① 표현·접수 계층</text>
+  <text x="520" y="72" text-anchor="middle" font-weight="700" fill="#2f6fb3">② 처리(채점) 계층</text>
+  <text x="808" y="72" text-anchor="middle" font-weight="700" fill="#2f6fb3">③ 데이터 계층</text>
+
+  <!-- API -->
+  <rect x="176" y="150" width="172" height="190" rx="8" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+  <text x="262" y="178" text-anchor="middle" font-weight="700">judge-api</text>
+  <text x="262" y="200" text-anchor="middle" font-size="12" fill="#555">FastAPI · 파드 2~6개</text>
+  <text x="262" y="220" text-anchor="middle" font-size="12" fill="#555">HPA(CPU) · PDB</text>
+  <line x1="190" y1="236" x2="334" y2="236" stroke="#dde3ea"/>
+  <text x="262" y="258" text-anchor="middle" font-size="12">입력 검사(언어·64KB)</text>
+  <text x="262" y="278" text-anchor="middle" font-size="12">멱등 접수(UUID)</text>
+  <text x="262" y="298" text-anchor="middle" font-size="12">결과 조회: 캐시→DB</text>
+  <text x="262" y="326" text-anchor="middle" font-size="11" fill="#777">NodePort 30080</text>
+
+  <!-- worker -->
+  <rect x="410" y="150" width="220" height="190" rx="8" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+  <text x="520" y="178" text-anchor="middle" font-weight="700">judge-worker 파드</text>
+  <text x="520" y="200" text-anchor="middle" font-size="12" fill="#555">KEDA(큐 lag) · 1~6개</text>
+  <rect x="426" y="214" width="188" height="44" rx="6" fill="#eef4fb" stroke="#9db8d9"/>
+  <text x="520" y="241" text-anchor="middle" font-size="12">worker: 소비자 그룹 · XACK</text>
+  <rect x="426" y="270" width="188" height="56" rx="6" fill="#fdf3e7" stroke="#d9a76a"/>
+  <text x="520" y="292" text-anchor="middle" font-size="12" font-weight="700">go-judge 사이드카</text>
+  <text x="520" y="312" text-anchor="middle" font-size="11">cgroup v2 · 네트워크 격리 · 비루트</text>
+
+  <!-- data -->
+  <rect x="692" y="110" width="232" height="96" rx="8" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+  <text x="808" y="138" text-anchor="middle" font-weight="700">Valkey 9.0.1</text>
+  <text x="808" y="160" text-anchor="middle" font-size="12">Stream 큐(judge:submissions)</text>
+  <text x="808" y="180" text-anchor="middle" font-size="12">결과 캐시 10분 · AOF everysec</text>
+  <rect x="692" y="226" width="232" height="96" rx="8" fill="#fff" stroke="#2f6fb3" stroke-width="1.5"/>
+  <text x="808" y="254" text-anchor="middle" font-weight="700">PostgreSQL 17.6</text>
+  <text x="808" y="276" text-anchor="middle" font-size="12">CloudNativePG · 제출·판정 원본</text>
+  <text x="808" y="296" text-anchor="middle" font-size="12">상태 QUEUED→JUDGING→DONE</text>
+  <rect x="692" y="342" width="232" height="58" rx="8" fill="#fff" stroke="#9aa9bd" stroke-dasharray="4 3"/>
+  <text x="808" y="366" text-anchor="middle" font-size="12" font-weight="700">백업 PVC (다른 노드)</text>
+  <text x="808" y="386" text-anchor="middle" font-size="12">CronJob 5분 pg_dump · 12개 보관</text>
+
+  <!-- arrows -->
+  <line x1="132" y1="246" x2="174" y2="246" stroke="#2f6fb3" stroke-width="2" marker-end="url(#ab)"/>
+  <path d="M348,190 C520,100 600,140 690,150" fill="none" stroke="#b5651d" stroke-width="2" stroke-dasharray="7 4" marker-end="url(#ao)"/>
+  <text x="470" y="118" font-size="12" fill="#b5651d">② XADD(id) · 조회 캐시</text>
+  <path d="M348,310 L372,310 L372,372 L660,372 L660,278 L688,278" fill="none" stroke="#2f6fb3" stroke-width="2" marker-end="url(#ab)"/>
+  <text x="452" y="390" font-size="12" fill="#2f6fb3">① INSERT QUEUED</text>
+  <path d="M690,178 C665,182 650,200 632,214" fill="none" stroke="#b5651d" stroke-width="2" stroke-dasharray="7 4" marker-end="url(#ao)"/>
+  <text x="636" y="196" font-size="11" fill="#b5651d">③</text>
+  <path d="M630,306 L688,306" fill="none" stroke="#2f6fb3" stroke-width="2" marker-end="url(#ab)"/>
+  <text x="634" y="324" font-size="11" fill="#2f6fb3">④</text>
+  <path d="M808,322 L808,340" fill="none" stroke="#777" stroke-width="1.5" stroke-dasharray="3 3"/>
+
+  <!-- control node band -->
+  <rect x="176" y="420" width="454" height="98" rx="8" fill="#fff" stroke="#3a8a3a" stroke-width="1.5"/>
+  <text x="192" y="444" font-weight="700" fill="#3a8a3a">컨트롤 노드 (Medium 2 vCPU / 4GiB)</text>
+  <text x="192" y="468" font-size="12">kube-prometheus-stack(Prometheus·Grafana :30300) · KEDA 2.18.3</text>
+  <text x="192" y="488" font-size="12">CloudNativePG 운영자 · metrics-server · k6 부하 Job</text>
+  <text x="192" y="508" font-size="11" fill="#777">워커 장애와 관측을 분리하려고 운영 도구를 모았다</text>
+  <path d="M400,420 L400,344" fill="none" stroke="#3a8a3a" stroke-width="1.5" stroke-dasharray="2 4" marker-end="url(#ag)"/>
+  <path d="M300,420 L300,344" fill="none" stroke="#3a8a3a" stroke-width="1.5" stroke-dasharray="2 4" marker-end="url(#ag)"/>
+  <text x="408" y="412" font-size="11" fill="#3a8a3a">지표 수집 · 확장 판단</text>
+  <rect x="692" y="420" width="232" height="98" rx="8" fill="#fff" stroke="#555"/>
+  <text x="808" y="446" text-anchor="middle" font-weight="700">워커 노드 3대</text>
+  <text x="808" y="468" text-anchor="middle" font-size="12">Medium 2 vCPU / 4GiB · 디스크 20GB</text>
+  <text x="808" y="488" text-anchor="middle" font-size="12">채점·API·데이터 파드 분산</text>
+  <text x="808" y="508" text-anchor="middle" font-size="11" fill="#777">local-path 볼륨(새 볼륨 없음)</text>
+
+  <!-- legend -->
+  <line x1="160" y1="566" x2="200" y2="566" stroke="#2f6fb3" stroke-width="2"/><text x="208" y="571" font-size="12">요청·저장</text>
+  <line x1="300" y1="566" x2="340" y2="566" stroke="#b5651d" stroke-width="2" stroke-dasharray="7 4"/><text x="348" y="571" font-size="12">큐·캐시(비동기)</text>
+  <line x1="470" y1="566" x2="510" y2="566" stroke="#3a8a3a" stroke-width="1.5" stroke-dasharray="2 4"/><text x="518" y="571" font-size="12">지표·제어</text>
+  <text x="640" y="571" font-size="12" fill="#555">NetworkPolicy: 앱 → DB·Valkey·DNS만 허용</text>
+</svg>

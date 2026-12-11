@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" font-family="Pretendard, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif" font-size="13">
+<rect width="960" height="300" fill="#fff"/>
+<line x1="150.0" y1="40" x2="150.0" y2="230" stroke="#e5e9ef"/><text x="150.0" y="250" text-anchor="middle" font-size="11" fill="#666">0s</text>
+<line x1="219.0909090909091" y1="40" x2="219.0909090909091" y2="230" stroke="#e5e9ef"/><text x="219.0909090909091" y="250" text-anchor="middle" font-size="11" fill="#666">30s</text>
+<line x1="288.1818181818182" y1="40" x2="288.1818181818182" y2="230" stroke="#e5e9ef"/><text x="288.1818181818182" y="250" text-anchor="middle" font-size="11" fill="#666">60s</text>
+<line x1="357.27272727272725" y1="40" x2="357.27272727272725" y2="230" stroke="#e5e9ef"/><text x="357.27272727272725" y="250" text-anchor="middle" font-size="11" fill="#666">90s</text>
+<line x1="426.3636363636364" y1="40" x2="426.3636363636364" y2="230" stroke="#e5e9ef"/><text x="426.3636363636364" y="250" text-anchor="middle" font-size="11" fill="#666">120s</text>
+<line x1="495.4545454545455" y1="40" x2="495.4545454545455" y2="230" stroke="#e5e9ef"/><text x="495.4545454545455" y="250" text-anchor="middle" font-size="11" fill="#666">150s</text>
+<line x1="564.5454545454545" y1="40" x2="564.5454545454545" y2="230" stroke="#e5e9ef"/><text x="564.5454545454545" y="250" text-anchor="middle" font-size="11" fill="#666">180s</text>
+<line x1="633.6363636363637" y1="40" x2="633.6363636363637" y2="230" stroke="#e5e9ef"/><text x="633.6363636363637" y="250" text-anchor="middle" font-size="11" fill="#666">210s</text>
+<line x1="702.7272727272727" y1="40" x2="702.7272727272727" y2="230" stroke="#e5e9ef"/><text x="702.7272727272727" y="250" text-anchor="middle" font-size="11" fill="#666">240s</text>
+<line x1="771.8181818181819" y1="40" x2="771.8181818181819" y2="230" stroke="#e5e9ef"/><text x="771.8181818181819" y="250" text-anchor="middle" font-size="11" fill="#666">270s</text>
+<line x1="840.909090909091" y1="40" x2="840.909090909091" y2="230" stroke="#e5e9ef"/><text x="840.909090909091" y="250" text-anchor="middle" font-size="11" fill="#666">300s</text>
+<line x1="910.0000000000001" y1="40" x2="910.0000000000001" y2="230" stroke="#e5e9ef"/><text x="910.0000000000001" y="250" text-anchor="middle" font-size="11" fill="#666">330s</text>
+<text x="530.0" y="272" text-anchor="middle" font-size="12" fill="#444">VM 강제 정지 시각을 0초로 둔 경과 시간</text>
+<text x="20" y="96" font-weight="700">개선 전</text>
+<rect x="150.0" y="70" width="117.4545454545455" height="20" fill="#d9534f" fill-opacity="0.75"/>
+<rect x="267.4545454545455" y="70" width="617.2121212121212" height="20" fill="#f0ad4e" fill-opacity="0.6"/>
+<rect x="150.0" y="96" width="734.6666666666667" height="6" fill="#999" fill-opacity="0.3"/>
+<line x1="156.9090909090909" y1="68" x2="156.9090909090909" y2="104" stroke="#333" stroke-width="1.3"/>
+<text x="159.9090909090909" y="64" font-size="11.5" text-anchor="start" fill="#222">감지 3s</text>
+<line x1="267.4545454545455" y1="68" x2="267.4545454545455" y2="104" stroke="#333" stroke-width="1.3"/>
+<text x="270.4545454545455" y="64" font-size="11.5" text-anchor="start" fill="#222">접수 정상화 51s</text>
+<line x1="276.6666666666667" y1="68" x2="276.6666666666667" y2="104" stroke="#333" stroke-width="1.3"/>
+<text x="279.6666666666667" y="118" font-size="11.5" text-anchor="start" fill="#222">NotReady 55s</text>
+<line x1="884.6666666666667" y1="68" x2="884.6666666666667" y2="104" stroke="#333" stroke-width="1.3"/>
+<text x="881.6666666666667" y="64" font-size="11.5" text-anchor="end" fill="#222">용량 복구 5분 19초</text>
+<text x="878.6666666666667" y="118" text-anchor="end" font-size="11.5" fill="#555">VM 재시작 후 같은 노드로 복귀</text>
+<text x="20" y="186" font-weight="700">개선 후</text>
+<rect x="150.0" y="160" width="119.75757575757575" height="20" fill="#d9534f" fill-opacity="0.75"/>
+<rect x="269.75757575757575" y="160" width="92.12121212121212" height="20" fill="#f0ad4e" fill-opacity="0.6"/>
+<rect x="150.0" y="186" width="211.87878787878788" height="6" fill="#999" fill-opacity="0.3"/>
+<line x1="159.21212121212122" y1="158" x2="159.21212121212122" y2="194" stroke="#333" stroke-width="1.3"/>
+<text x="162.21212121212122" y="154" font-size="11.5" text-anchor="start" fill="#222">감지 4s</text>
+<line x1="269.75757575757575" y1="158" x2="269.75757575757575" y2="194" stroke="#333" stroke-width="1.3"/>
+<text x="272.75757575757575" y="154" font-size="11.5" text-anchor="start" fill="#222">접수 정상화 52s</text>
+<line x1="278.969696969697" y1="158" x2="278.969696969697" y2="194" stroke="#333" stroke-width="1.3"/>
+<text x="281.969696969697" y="208" font-size="11.5" text-anchor="start" fill="#222">NotReady 56s</text>
+<line x1="361.8787878787879" y1="158" x2="361.8787878787879" y2="194" stroke="#333" stroke-width="1.3"/>
+<text x="364.8787878787879" y="154" font-size="11.5" text-anchor="start" fill="#222">용량 복구 1분 32초</text>
+<text x="367.8787878787879" y="208" font-size="11.5" fill="#555">VM이 꺼진 채 다른 노드로 재배치</text>
+<rect x="150.0" y="14" width="14" height="10" fill="#d9534f" fill-opacity="0.75"/><text x="170.0" y="24" font-size="12">일부 접수 실패 구간(재시도로 흡수)</text>
+<rect x="449.39393939393943" y="14" width="14" height="10" fill="#f0ad4e" fill-opacity="0.6"/><text x="469.39393939393943" y="24" font-size="12">용량 감소 구간(남은 노드로 처리)</text>
+<text x="748.7878787878789" y="24" font-size="12" fill="#3a8a3a" font-weight="700">유실 0 / 569건 (전·후 동일)</text>
+</svg>
