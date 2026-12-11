@@ -4,5 +4,6 @@ mask() { sed -E 's/([0-9]{1,3}\.){3}[0-9]{1,3}/<IP>/g'; }
 on_control() { ssh -q -i "$HOME/.ssh/id_ed25519" "cloud@$CONTROL" "$@" 2>&1 | mask; }
 kubectl() { on_control kubectl "$@"; }
 helm() { on_control helm "$@"; }
-smoke() { on_control "cd ~/judge && API=http://127.0.0.1:30080 ./tests/smoke/smoke.sh"; }
+smoke() { on_control "cd ~/judge && API=http://127.0.0.1:30080 WAIT=15 ./tests/smoke/smoke.sh"; }
 export PS1='$ '
+s4() { on_control "cd ~/judge/scenarios/S4 && python3 attacks.py http://127.0.0.1:30080 | sed 's/ | / |/g'"; }

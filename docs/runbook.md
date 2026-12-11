@@ -35,12 +35,40 @@ stat -fc %T /sys/fs/cgroup
 ```
 - 출력이 `cgroup2fs`면 cgroup v2
 - helm, docker-ce 설치 (W11·W12)
-
-## 4. 부하 테스트·S1 때만 worker 2대
 ```bash
-terraform -chdir=terraform/10-cluster apply -var worker_size=2
+curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+chmod 700 get_helm.sh && DESIRED_VERSION=v3.22.0 ./get_helm.sh
+sudo apt-get update; sudo apt-get install -y --no-install-recommends docker-ce docker-ce-cli containerd.io docker-buildx-plugin
 ```
-끝나면 `-var worker_size=1`로 되돌린다.
+- docker-ce를 설치하면 containerd가 2.x로 올라간다. 설치 뒤 `kubectl get nodes`가 Ready인지 확인한다
+
+## 3-1. 플랫폼 · 이미지 · 앱
+컨트롤 노드에 저장소를 둔다(`~/judge`). 내 PC에서 이미지를 빌드해 워커로 옮긴다.
+```bash
+CONTROL=<control-IP> WORKERS="<worker-IP> <worker-IP> <worker-IP>" ./scripts/build-images.sh
+```
+컨트롤 노드에서:
+```bash
+./scripts/platform-install.sh
+```
+```bash
+helm upgrade --install judge config/deploy/judge -n judge --reset-values
+```
+```bash
+API=http://127.0.0.1:30080 ./tests/smoke/smoke.sh
+```
+
+## 3-2. 부하 테스트 · 시나리오
+```bash
+./tests/load/run-with-watch.sh ramp
+```
+- 시험 시간에는 워커를 노드마다 하나씩 띄워 둔다: `helm upgrade judge config/deploy/judge -n judge --reset-values --set worker.keda.min=3`
+- S1(내 PC): `CONTROL=<control-IP> VICTIM_VM=<DB·Valkey가 없는 워커 VM 이름> ./scenarios/S1/run-s1.sh after`
+- S4(컨트롤 노드): `python3 scenarios/S4/attacks.py http://127.0.0.1:30080`
+- DB 복원(컨트롤 노드): `bash scenarios/db-restore/restore-test.sh`
+
+## 4. 노드 수
+현재 `worker_size = 3`(worker 3대, 한도 8 vCPU를 모두 씀). 시험이 없을 때 비용을 줄이려면 사람이 `worker_size`를 줄여 apply한다.
 
 ## 5. 정리
 ```bash
