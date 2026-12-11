@@ -15,11 +15,13 @@
 ## 2. 클러스터 만들기 (VPN 연결 상태)
 ```bash
 cd terraform/10-cluster
-cp terraform.tfvars.example terraform.tfvars   # 값을 채운다. 커밋되지 않는다
+cp terraform.tfvars.example terraform.tfvars
 terraform init
-terraform plan                                 # Plan: 2 to add
-terraform apply                                # 약 3~4분
+terraform plan
+terraform apply
 ```
+- `terraform.tfvars`의 값은 모두 큰따옴표로 감싼다. 예: `shared_network_id = "<ID>"`. 이 파일은 커밋되지 않는다
+- `plan` 마지막 줄이 `Plan: 2 to add`인지 보고, `apply`에서 `yes`를 입력한다(약 3~4분)
 - 콘솔 Instances에 `judge-<학번>-control...`, `judge-<학번>-node...`가 Running이면 성공
 - Storage → Volumes에서 노드 디스크 크기 확인
 
@@ -29,8 +31,9 @@ ssh cloud@<control IP>
 curl -LO https://dl.k8s.io/release/v1.32.5/bin/linux/amd64/kubectl && sudo install -m 0755 kubectl /usr/local/bin/kubectl
 mkdir -p ~/.kube && sudo cp /etc/kubernetes/admin.conf ~/.kube/config && sudo chown $(id -u):$(id -g) ~/.kube/config && chmod 600 ~/.kube/config
 kubectl get nodes -o wide
-stat -fc %T /sys/fs/cgroup      # cgroup2fs 면 v2
+stat -fc %T /sys/fs/cgroup
 ```
+- 출력이 `cgroup2fs`면 cgroup v2
 - helm, docker-ce 설치 (W11·W12)
 
 ## 4. 부하 테스트·S1 때만 worker 2대

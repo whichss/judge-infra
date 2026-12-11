@@ -39,12 +39,11 @@ flowchart LR
 
 준비: VPN 연결, Terraform 1.x, gitleaks, SSH 키(`~/.ssh/id_ed25519`).
 
-```bash
-./scripts/install-hooks.sh                            # 커밋 전 시크릿 검사
-cd terraform/10-cluster
-cp terraform.tfvars.example terraform.tfvars          # 값을 채운다. 커밋되지 않는다
-terraform init && terraform plan && terraform apply   # 클러스터 생성 (약 3~4분)
-```
+1. 커밋 전 시크릿 검사 훅: `./scripts/install-hooks.sh`
+2. 값 파일 만들기: `cd terraform/10-cluster && cp terraform.tfvars.example terraform.tfvars` 후 `여기에_...` 칸을 큰따옴표 안에 채운다(커밋되지 않는다).
+3. 클러스터 생성(약 3~4분): `terraform init`, `terraform plan`(마지막 줄 `Plan: 2 to add`), `terraform apply`를 차례로 실행한다.
+
+명령 블록에는 주석을 넣지 않는다. macOS 기본 셸(zsh)은 명령 뒤 `#`를 인자로 읽어 오류가 난다.
 
 이후 순서(컨트롤 노드 접속, 플랫폼 설치, 앱 배포, 부하 테스트, 정리)는 `docs/runbook.md`.
 
