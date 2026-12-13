@@ -13,7 +13,12 @@ done
 run trivy config --quiet terraform/ | tee evidence/static-analysis/trivy-config.txt
 # 앱 이미지(Dockerfile)·Helm 차트·플랫폼 매니페스트
 { run trivy config --quiet app/; run trivy config --quiet config/; } | tee evidence/static-analysis/trivy-app-config.txt
-run gitleaks detect --source . --redact -v | tee evidence/static-analysis/gitleaks.txt
+# git 저장소면 커밋 이력 전체, zip을 푼 폴더처럼 .git이 없으면 파일 전체를 검사한다.
+if [ -d .git ]; then
+  run gitleaks detect --source . --redact -v | tee evidence/static-analysis/gitleaks.txt
+else
+  run gitleaks dir . --redact -v | tee evidence/static-analysis/gitleaks.txt
+fi
 # Policy as Code (conftest/OPA): 우리 규칙(policy/). bad/ 예시는 일부러 어긴 것이라 실패해야 정상이다.
 if command -v conftest >/dev/null; then
   {
