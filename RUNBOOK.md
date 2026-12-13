@@ -1,6 +1,6 @@
 # 실행 순서 (runbook)
 
-자세한 설명과 막혔을 때 대처는 "채점 서버 구축 실행 안내서"를 본다. 여기에는 명령만 모은다.
+설치 명령을 순서대로 모았다. 설계와 측정 결과는 `docs/REPORT.md`를 본다.
 
 ## 0. 한 번만 준비 (내 PC)
 - OpenVPN Client, Terraform 1.x, Git, gitleaks 설치
@@ -34,7 +34,7 @@ kubectl get nodes -o wide
 stat -fc %T /sys/fs/cgroup
 ```
 - 출력이 `cgroup2fs`면 cgroup v2
-- helm, docker-ce 설치 (W11·W12)
+- helm, docker-ce 설치
 ```bash
 curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
 chmod 700 get_helm.sh && DESIRED_VERSION=v3.22.0 ./get_helm.sh
