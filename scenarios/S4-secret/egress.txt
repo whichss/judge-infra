@@ -1,0 +1,6 @@
+# 비정상 외부 통신 확인 (2026-12-13 01:4x KST, 실제 클러스터)
+# judge-api 파드(NetworkPolicy judge-app-egress 적용)에서 외부로 연결 시도
+1.1.1.1:443     TimeoutError 3.0초   (차단)
+github.com:443  TimeoutError 3.1초   (DNS는 허용, 연결은 차단)
+# 대조군: 정책이 없는 judge-load 네임스페이스의 임시 파드(같은 이미지)
+1.1.1.1:443     OPEN                 (연결됨)

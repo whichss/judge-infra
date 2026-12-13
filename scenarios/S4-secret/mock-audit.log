@@ -1,0 +1,7 @@
+# 모의 로그 (실제 계정·키를 쓰지 않음. 안내서의 "가짜 시크릿과 모의 로그" 방식)
+2026-12-13T01:49:38+09:00 git     push      notes/dev.tfvars.txt  api_key=****  (훅 우회 커밋)
+2026-12-13T01:49:38+09:00 ci      gitleaks  generic-api-key  notes/dev.tfvars.txt:3  FAIL
+2026-12-13T01:49:50+09:00 console deleteUserKeys  user=****  key=****  (모의: 유출 키 폐기)
+2026-12-13T01:49:50+09:00 console registerUserKeys user=****  newkey=****  (모의: 재발급, tfvars만 교체)
+2026-12-13T01:49:52+09:00 api     listZones apikey=****(옛 키)  401 unable to verify user credentials  (모의)
+2026-12-13T01:50:06+09:00 ci      gitleaks  no leaks found  (이력 정리 뒤)
