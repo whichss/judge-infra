@@ -49,8 +49,10 @@ jobs:
           curl -sSfL https://get.helm.sh/helm-v3.22.0-linux-amd64.tar.gz | tar -xz --strip-components=1 -C /usr/local/bin linux-amd64/helm
       - name: Trivy config - Terraform (HIGH·CRITICAL이면 실패)
         run: trivy config --quiet --exit-code 1 --severity HIGH,CRITICAL terraform/
-      - name: Trivy config - 앱·설정 (보고만, 남은 항목은 사유가 REPORT 8장에 있음)
-        run: trivy config --quiet app/ config/
+      - name: Trivy config - 앱·설정 (보고만, 남은 항목의 사유는 REPORT 보안 절에 있음)
+        run: |
+          trivy config --quiet app/
+          trivy config --quiet config/
       - name: conftest - Terraform 코드
         run: conftest test --policy policy/terraform --combine terraform/10-cluster/*.tf
       - name: conftest - Helm 차트·플랫폼 매니페스트
