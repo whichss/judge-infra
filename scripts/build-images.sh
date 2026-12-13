@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # 컨트롤 노드에서 이미지 3개를 빌드하고, 워커 노드 containerd로 바로 옮긴다(레지스트리 없이).
 # 사용: CONTROL=<control-IP> WORKERS="<worker-IP> ..." ./scripts/build-images.sh [태그]
-# 태그 기본값은 현재 커밋 해시. latest는 쓰지 않는다.
+# 태그 기본값은 Helm 설정(config/deploy/judge/values.yaml)의 image.tag라서 배포 설정과 항상 맞는다.
+# zip을 풀어 .git이 없어도 동작한다. 새 태그로 만들려면 인자로 넘기고 values.yaml도 같이 바꾼다. latest는 쓰지 않는다.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-TAG="${1:-$(git rev-parse --short HEAD)}"
+TAG="${1:-$(awk '/^image:/{f=1} f && /^  tag:/{print $2; exit}' config/deploy/judge/values.yaml)}"
+: "${TAG:?config/deploy/judge/values.yaml에서 image.tag를 찾지 못함}"
 : "${CONTROL:?CONTROL=<control-IP> 필요}"; : "${WORKERS:?WORKERS=\"<worker-IP> ...\" 필요}"
 SSH="ssh -i $HOME/.ssh/id_ed25519 -o StrictHostKeyChecking=accept-new"
 $SSH "cloud@$CONTROL" 'mkdir -p ~/judge'
