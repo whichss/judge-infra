@@ -1,0 +1,40 @@
+cloudstack_ssh_keypair.k8s: Refreshing state... [id=judge-32243778]
+cloudstack_kubernetes_cluster.k8s: Refreshing state... [id=<ID>]
+
+Terraform used the selected providers to generate the following execution
+plan. Resource actions are indicated with the following symbols:
+  ~ update in-place
+
+Terraform will perform the following actions:
+
+  # cloudstack_kubernetes_cluster.k8s will be updated in-place
+  ~ resource "cloudstack_kubernetes_cluster" "k8s" {
+        id                  = "<ID>"
+        name                = "judge-32243778"
+      ~ size                = 3 -> 2
+        # (14 unchanged attributes hidden)
+    }
+
+Plan: 0 to add, 1 to change, 0 to destroy.
+
+Do you want to perform these actions?
+  Terraform will perform the actions described above.
+  Only 'yes' will be accepted to approve.
+
+  Enter a value: 
+cloudstack_kubernetes_cluster.k8s: Modifying... [id=<ID>]
+cloudstack_kubernetes_cluster.k8s: Still modifying... [id=<ID>, 00m10s elapsed]
+cloudstack_kubernetes_cluster.k8s: Modifications complete after 16s [id=<ID>]
+
+Apply complete! Resources: 0 added, 1 changed, 0 destroyed.
+
+Outputs:
+
+cluster_name = "judge-32243778"
+next_steps = <<EOT
+1) 콘솔 > 컴퓨트 > 인스턴스에서 judge-32243778-control 로 시작하는 VM 의 IP 를 확인한다
+2) VPN 연결 후 접속:  ssh cloud@<컨트롤 노드 IP>
+3) 접속 후 도구 설치와 kubectl 연결은 docs/runbook.md 의 3단계를 따른다
+
+EOT
+state = "Running"

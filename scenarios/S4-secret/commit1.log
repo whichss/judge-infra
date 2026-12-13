@@ -1,0 +1,18 @@
+
+    ○
+    │╲
+    │ ○
+    ○ ░
+    ░    gitleaks
+
+Finding:     api_key = "REDACTED"
+Secret:      REDACTED
+RuleID:      generic-api-key
+Entropy:     5.475399
+File:        notes/dev.tfvars.txt
+Line:        3
+Fingerprint: notes/dev.tfvars.txt:generic-api-key:3
+
+1:49AM INF 0 commits scanned.
+1:49AM INF scanned ~198 bytes (198 bytes) in 35.5ms
+1:49AM WRN leaks found: 1

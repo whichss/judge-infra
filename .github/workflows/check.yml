@@ -1,0 +1,63 @@
+# push·PR마다 코드 점검만 자동으로 돌린다. 클라우드 자격증명은 쓰지 않는다.
+# plan·apply는 VPN 안에서 사람이 실행한다(apply는 plan과 policy/plan 검사 결과를 본 뒤).
+name: check
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+      - name: fmt
+        run: terraform fmt -check -recursive -diff terraform/
+      - name: validate (backend 없이, 자격증명 없이)
+        run: |
+          for d in terraform/*/; do
+            echo "== $d"
+            terraform -chdir="$d" init -backend=false -input=false >/dev/null
+            terraform -chdir="$d" validate
+          done
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.66.0
+      - name: tflint
+        run: |
+          for d in terraform/*/; do
+            (cd "$d" && tflint --config ../.tflint.hcl --init && tflint --config ../.tflint.hcl)
+          done
+
+  security:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: 도구 설치 (버전 고정)
+        run: |
+          curl -sSfL https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz | tar -xz -C /usr/local/bin trivy
+          curl -sSfL https://github.com/open-policy-agent/conftest/releases/download/v0.71.1/conftest_0.71.1_Linux_x86_64.tar.gz | tar -xz -C /usr/local/bin conftest
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz -C /usr/local/bin gitleaks
+          curl -sSfL https://get.helm.sh/helm-v3.22.0-linux-amd64.tar.gz | tar -xz --strip-components=1 -C /usr/local/bin linux-amd64/helm
+      - name: Trivy config - Terraform (HIGH·CRITICAL이면 실패)
+        run: trivy config --quiet --exit-code 1 --severity HIGH,CRITICAL terraform/
+      - name: Trivy config - 앱·설정 (보고만, 남은 항목은 사유가 REPORT 8장에 있음)
+        run: trivy config --quiet app/ config/
+      - name: conftest - Terraform 코드
+        run: conftest test --policy policy/terraform --combine terraform/10-cluster/*.tf
+      - name: conftest - Helm 차트·플랫폼 매니페스트
+        run: helm template judge config/deploy/judge -n judge | conftest test --policy policy/k8s - config/platform/valkey.yaml config/platform/db-backup.yaml
+      - name: conftest - 일부러 어긴 예시는 실패해야 정상
+        run: |
+          ! conftest test --policy policy/k8s policy/bad/bad-deploy.yaml
+          ! conftest test --policy policy/terraform --combine policy/bad/bad-cluster.tf
+      - name: gitleaks (커밋 이력 전체)
+        run: gitleaks git --redact -v .

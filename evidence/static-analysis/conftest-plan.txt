@@ -1,0 +1,19 @@
+# conftest - Terraform plan 결과 검사 (policy/plan/plan.rego), 2026-12-13 01:34 KST
+
+## 실제 plan (terraform plan -out → show -json): No changes
+
+6 tests, 6 passed, 0 warnings, 0 failures, 0 exceptions
+
+## 일부러 어긴 plan (-var service_offering_name=Large -var node_root_disk_gb=80 -var name_prefix=test): 2 to add, 2 to destroy
+FAIL - ./bad.json - plan - cloudstack_kubernetes_cluster.k8s: noderootdisksize 80GB, 상한 40GB 초과
+FAIL - ./bad.json - plan - cloudstack_kubernetes_cluster.k8s: service_offering Large 금지 (Medium만 허용)
+FAIL - ./bad.json - plan - cloudstack_kubernetes_cluster.k8s: 클러스터 삭제·재생성이 포함된 plan (사람이 직접 destroy로 처리)
+
+6 tests, 3 passed, 0 warnings, 3 failures, 0 exceptions
+
+## 워커 4대 (-var worker_size=4): 0 to add, 1 to change (size 3 -> 4)
+FAIL - ./w4.json - plan - cloudstack_kubernetes_cluster.k8s: 노드 5대 × 2 vCPU = 10 vCPU, 한도 8 vCPU 초과
+
+6 tests, 5 passed, 0 warnings, 1 failure, 0 exceptions
+
+plan 파일과 plan.json은 변수 값이 들어 있어 저장소에 남기지 않고 지웠다.

@@ -23,7 +23,9 @@ if command -v conftest >/dev/null; then
     else
       echo "== conftest 플랫폼"; conftest test --no-color --policy policy/k8s config/platform/valkey.yaml config/platform/db-backup.yaml
     fi
-    echo "== conftest 위반 예시(실패해야 정상)"; conftest test --no-color --policy policy/k8s policy/bad/bad-deploy.yaml
-    conftest test --no-color --policy policy/terraform --combine policy/bad/bad-cluster.tf
+    # 위반 예시는 실패해야 정상이므로 결과를 뒤집는다(CI와 같음). 하나라도 통과하면 이 스크립트가 실패한다.
+    echo "== conftest 위반 예시(실패해야 정상)"
+    ! conftest test --no-color --policy policy/k8s policy/bad/bad-deploy.yaml && \
+    ! conftest test --no-color --policy policy/terraform --combine policy/bad/bad-cluster.tf
   } | tee evidence/static-analysis/conftest.txt
 fi

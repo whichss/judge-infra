@@ -31,12 +31,36 @@ __pycache__/
 .DS_Store
 
 # 보고서 표지의 개인정보(학번·이름)
-docs/report/cover.local.json
+scripts/report/cover.local.json
 # 보고서 결과물(표지에 학번·이름이 들어감). 제출 zip에는 넣고 공개 저장소에는 올리지 않는다
 docs/REPORT.pdf
-docs/report/REPORT.html
-docs/report/pages-preview.png
+scripts/report/REPORT.html
+scripts/report/pages-preview.png
 docs/REPORT.docx
+docs/REPORT-*.docx
 
 # 의존성
 node_modules/
+
+# Word 임시 파일
+~$*
+
+# plan 결과(변수 값 포함)
+tfplan
+*.tfplan.json
+plan.json
+
+# 시연 영상(용량이 커서 커밋하지 않음, 제출 zip에만 포함)
+/demo.mp4
+/시연영상.mp4
+
+# 제출·커밋에서 뺀 폴더(로컬에만 둠): 영상 제작 도구, 보고서 서식·그림 원본, 쓰지 않은 부하 VM 코드
+/scripts/demo/
+/scripts/report/
+/terraform/30-loadgen/
+
+# 보고서·그림 생성 스크립트(로컬에만 둠)
+/scripts/build-report.py
+/scripts/build-report-docx.js
+/scripts/render-diagrams.js
+/scripts/report-pdf.js

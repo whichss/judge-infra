@@ -1,6 +1,6 @@
 # go-judge 게이트 테스트 (2026-12-11)
 
-설계상 첫날 위험: "go-judge 샌드박스가 CKS 워커 노드의 파드 안에서 동작하는가". 실측 결과 **통과**.
+설계상 첫날 위험: "go-judge 샌드박스가 CKS 워커 노드의 파드 안에서 동작하는가". 실측 결과 통과.
 
 ## 환경 (실측)
 
@@ -19,11 +19,11 @@ go-judge 로그: cgroup v2를 인식했고, systemd dbus가 없어 현재 파드
 
 | # | 제출 | 제한 | 결과 | 측정 |
 |---|---|---|---|---|
-| 1 | `/bin/echo "hello gate"` | CPU 1s, 256MiB | **Accepted**, stdout `hello gate` | time 0.83ms, mem 6.2MiB |
-| 2 | 무한 루프 `while :; do :; done` | CPU 1s | **Time Limit Exceeded** (exit 9) | time 986ms |
-| 3 | 셸이 약 200MB 문자열 보관 | 메모리 64MiB | **Memory Limit Exceeded** (exit 9) | mem 64.8MiB에서 종료 |
+| 1 | `/bin/echo "hello gate"` | CPU 1s, 256MiB | Accepted, stdout `hello gate` | time 0.83ms, mem 6.2MiB |
+| 2 | 무한 루프 `while :; do :; done` | CPU 1s | Time Limit Exceeded (exit 9) | time 986ms |
+| 3 | 셸이 약 200MB 문자열 보관 | 메모리 64MiB | Memory Limit Exceeded (exit 9) | mem 64.8MiB에서 종료 |
 | 4 | `/proc/net/dev` 확인 | - | Accepted, 인터페이스 `lo`, `tunl0`만 보임 | 샌드박스 안에 외부 NIC 없음 (네트워크 격리) |
-| 5 | `gcc`로 C 컴파일 | - | **Internal Error**: `/usr/bin/gcc: no such file` | 기본 이미지에 컴파일러 없음 |
+| 5 | `gcc`로 C 컴파일 | - | Internal Error: `/usr/bin/gcc: no such file` | 기본 이미지에 컴파일러 없음 |
 | 6 | `python3` 실행 | - | Internal Error: `python3` 없음 | 위와 같음 |
 
 ## 결론과 다음 할 일

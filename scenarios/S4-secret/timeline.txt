@@ -1,0 +1,10 @@
+01:49:37 훅 차단: 가짜 키가 든 notes/dev.tfvars.txt 커밋 시도 → gitleaks pre-commit이 막음(0.48초)
+01:49:38 주입: 훅을 건너뛰고(--no-verify) 커밋·푸시 (훅이 없는 PC를 가정)
+01:49:38 감지: CI와 같은 gitleaks git(이력 전체) 실행 → 0
+leaks found: 1
+01:49:50 판단: 키 종류(CloudStack API 키 형식)·커밋·푸시 여부 확인. 공개 저장소로 나갔다고 보고 '유출'로 처리
+01:49:50 폐기(모의): 콘솔에서 해당 API 키 삭제, 새 키 발급 → 로컬 terraform.tfvars만 교체 (실제 키는 건드리지 않음)
+01:49:52 확인(모의): 옛 키로 listZones 호출 → 401 (모의 로그)
+01:50:05 이력 정리: filter-branch로 모든 커밋에서 파일 제거, 강제 푸시, reflog·gc
+01:50:06 재검사: 로컬 이력 no leaks found, 원격 이력 no leaks found
+01:50:06 재발 방지: 키 파일 이름 패턴(*.tfvars*) .gitignore 확인, CI gitleaks 단계 확인

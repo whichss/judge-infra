@@ -1,0 +1,5 @@
+# tflint v0.66.0 (preset recommended), 2026-12-13 01:35 KST
+== terraform/10-cluster/
+rc=0
+== terraform/30-loadgen/
+rc=0
